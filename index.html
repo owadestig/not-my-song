@@ -35,13 +35,13 @@ summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-le
 .c{display:flex;align-items:center;gap:14px;border-radius:16px;padding:12px 16px;min-height:72px}.c .yr{font-size:28px;flex:none}.c b,.c small{display:block;overflow-wrap:anywhere;line-height:1.25}.c small{font-size:15px}
 .myst{background:var(--me,var(--ink));color:#fff;justify-content:center;font-size:19px;animation:pop .22s}.bad{background:var(--red);color:#fff;animation:drop .5s}.good{outline:4px solid #178a4c;outline-offset:-4px;animation:pop .3s}
 @keyframes pop{from{transform:scale(.9)}}@keyframes drop{from{transform:translateY(-14px) rotate(-2deg)}}
-.gap{display:block;width:100%;min-height:54px;padding:8px;margin:7px 0;background:#fff6;border:2px dashed var(--ink);font-size:16px}[data-near]{cursor:pointer}.slot{margin:7px 0}
+.how{padding:6px 18px}.how li{margin:0 0 8px}.gap{display:block;width:100%;min-height:54px;padding:8px;margin:7px 0;background:#fff6;border:2px dashed var(--ink);font-size:16px}[data-near]{cursor:pointer}.slot{margin:7px 0}
 .bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:3px solid var(--ink);padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}.bar>div{max-width:524px;margin:auto;text-align:center;font-weight:800}
 button.mini,.box button.mini{display:block;border:0;padding:0;min-height:0}.replay{text-align:center;margin:0 0 14px}.replay button:not(.mini,.link){background:var(--card)}
 .mini{width:104px;height:104px;border-radius:50%;margin:10px auto;background:radial-gradient(circle,var(--bg) 0 6%,var(--me,var(--red)) 7% 34%,transparent 35%),conic-gradient(#fff0 0 8%,#fff5 12%,#fff0 17% 58%,#fff5 62%,#fff0 67%),repeating-radial-gradient(circle,#231136 0 3px,#352049 4px 5px);animation:spin 1.8s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 .qr{background:#fff;border-radius:16px;max-width:250px;margin:12px auto;overflow:hidden}.qr svg{display:block;width:100%;height:auto}
-.score span{color:#fff;opacity:.72}.score .on{opacity:1;box-shadow:0 0 0 3px var(--ink);margin:3px}
+.score{overflow:visible}.score span{flex:none;color:#fff;padding:7px 9px}.score .on{flex:0 1 auto;display:flex;gap:7px;padding:7px 13px;box-shadow:0 0 0 3px var(--ink);margin:3px}.score b{overflow:hidden;text-overflow:ellipsis}
 .dot{width:22px;height:22px;border-radius:50%;flex:none}.who{display:inline-block;color:#fff;border-radius:12px;padding:3px 12px 5px}
 .sw{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:330px}.box .sw button:not(.x){min-height:0;aspect-ratio:1;border-radius:50%;padding:0;color:#fff;background:var(--c);display:grid;place-items:center}
 .sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--ink)}.sw button:disabled{opacity:.2}
@@ -57,7 +57,7 @@ body{transition:background .25s}body[data-v="1"]{--bg:#35c46f;--deep:#23a558}bod
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
-const VERSION='11',UPDATED='30 Dec 2026, 12:11'; /* raise the number with every commit */
+const VERSION='12',UPDATED='30 Dec 2026, 12:13'; /* raise the number with every commit */
 const MAXP=6,COLORS={blue:'#2563eb',pink:'#d6307c',teal:'#0b7f77',purple:'#7c3aed',orange:'#c2410c',brown:'#6f4320'};
 const KEY='not-my-song-1',app=document.getElementById('app');
 const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',text:'',c:''},msg:'',manual:false,turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0});
@@ -209,6 +209,7 @@ const stale=()=>!!G.v&&Date.now()-G.seen>40000;
 const flush=()=>{if(G.up&&G.q[0])G.net.send('tap',G.q[0])};
 function tell(act,more={}){G.q.push({cid:G.cid,id:Math.max(Date.now(),(G.last||0)+1),n:G.v?.n,act,...more});G.last=G.q.at(-1).id;gsave();if(G.q.length===1)flush();gdraw(true)}
 const waiting=a=>G.q.some(m=>m.act===a);
+const howto=()=>`<details class="box how"><summary>How to play</summary><ol><li>On your turn, tap the record to hear a mystery song. It’s never from your own playlist.</li><li>Is it older or newer than the cards on your timeline? Tap the spot where it belongs. Oldest is at the top.</li><li>Lock it in. Get it right and you keep the card. Get it wrong and it’s gone.</li><li>The first to collect enough cards wins.</li></ol></details>`;
 const version=()=>`<p class="small" style="text-align:center;margin-top:22px">Version ${VERSION}, updated ${UPDATED}</p>`;
 const spin='<div class="mini" role="img" aria-label="Song playing"></div>';
 /* the way back if a song never started: replay it, or in DJ mode return to the record */
@@ -222,11 +223,11 @@ function gview(){const v=G.v;
   const err=t=>t?`<p class="err" role="alert">${esc(t)}</p>`:'',away=(!G.up||stale())?'<p class="err" role="status">Reconnecting. Make sure the game is open on the main phone.</p>':'';
   const busy=waiting('join')||v.busy[G.cid];
   if(v.screen==='setup'){const list=`<div class="box"><h2>Who’s in, ${v.players.length} of ${MAXP}</h2>${v.players.length?v.players.map(p=>`<div class="pl">${dot(p)}<b class="grow">${esc(p.name)}</b><span class="small">${p.songs} songs</span></div>`).join(''):'<p>Nobody yet. Be the first.</p>'}</div>`;
-    if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. You’ll never be dealt your own. Waiting for the host to start.</p>${list}<button data-g="edit" style="width:100%">Change name or playlist</button>`+version();
+    if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. You’ll never be dealt your own. Waiting for the host to start.</p>${howto()}${list}<button data-g="edit" style="width:100%">Change name or playlist</button>`+version();
     if(!mine&&v.players.length>=MAXP&&!busy)return`${away}<h1>This game is full</h1><p>Six players is the most. If someone drops out, you can join from this page.</p>${list}`+version();
     return`${away}<h1>Join the game</h1><p>Add your playlist. Your friends will have to guess your songs.</p><div class="box">${err(!busy&&v.errs[G.cid])}
     <label for="gname">Your name</label><input id="gname" maxlength="20" autocomplete="off" value="${esc(G.name)}">${swatches(v.players,mine,gpick(),"data-g")}<label for="gurl">Spotify playlist link</label><input id="gurl" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(G.url)}">
-    <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${list}`+version()}
+    <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${howto()}${list}`+version()}
   if(!mine&&v.screen!=='win')return bar+away+'<h1>Game on</h1><p>This round started without you. Keep this page open and you can join the next one.</p>';
   if(v.screen==='win')return winners(v.players,v.target)+'<p>The host can start another round.</p>';
   const my=cur===mine;
@@ -238,7 +239,7 @@ function gview(){const v=G.v;
   if(v.screen==='dj'&&!waiting('play')){if(!v.auto)return bar+away+'<h2>You’re up</h2><p>The host is starting this song on the main phone. Your timeline opens when it’s playing.</p>'+stack(mine.tl);
     return bar+away+`<h2>${who(mine)} you’re up</h2><p>Tap the record. The song plays from the main phone.</p>${err(v.msg)}<button class="disc" data-g="play" aria-label="Play the mystery song"><span>Play</span></button><div style="text-align:center"><button class="link small" data-g="swap">Swap song</button></div>`+stack(mine.tl)}
   if(waiting('lock'))return bar+away+'<h2>Locked in…</h2>'+spin;
-  return bar+away+`<h2>${who(mine)} where does it go?</h2><p>Is the song you’re hearing older or newer than your cards? Tap where it goes, then lock it in.</p>${replay('data-g',v.auto,waiting('again')||waiting('back'))}${err(v.msg)}`
+  return bar+away+`<h2>${who(mine)} where does it go?</h2>${replay('data-g',v.auto,waiting('again')||waiting('back'))}${err(v.msg)}`
     +gaps(mine.tl,G.gap,'data-g')+`<div class="bar"><div>${G.gap===null?'Tap where the song goes':'<button class="main" data-g="lock">Lock it in</button>'}</div></div>`}
 let gscreen='';function gdraw(){G.wasStale=stale();const k=G.v?G.v.screen+G.v.n+waiting('play'):'';paint(gview());if(k!==gscreen){gscreen=k;scrollTo(0,0)}}
 const gpick=()=>{const v=G.v,m=v.players.find(p=>p.cid===G.cid);return G.c&&!v.players.some(p=>p!==m&&p.c===G.c)?G.c:m?.c||freeColor(v.players,m)||''};
@@ -301,7 +302,7 @@ const winners=(ps,target)=>{const r=[...ps].sort((a,b)=>b.tl.length-a.tl.length)
   <h2>The winning timeline</h2>${top[0].tl.map(s=>`<div class="slot">${face(s)}</div>`).join('')}`};
 const paintOf=p=>COLORS[p?.c]||'#231136',freeColor=(ps,not)=>Object.keys(COLORS).find(c=>!ps.some(p=>p!==not&&p.c===c));
 const who=p=>`<span class="who" style="background:${paintOf(p)}">${esc(p.name)}</span>`,dot=p=>`<span class="dot" style="background:${paintOf(p)}"></span>`;
-const chips=(ps,cur,target)=>`<div class="score">${ps.map(p=>`<span class="${p===cur?'on':''}" style="background:${paintOf(p)}">${esc(p.name)} ${p.tl.length}/${target}</span>`).join('')}</div>`;
+const chips=(ps,cur,target)=>`<div class="score">${ps.map(p=>`<span class="${p===cur?'on':''}" role="img" aria-label="${esc(p.name)}, ${p.tl.length} of ${target} cards${p===cur?', playing now':''}" style="background:${paintOf(p)}">${p===cur?`<b>${esc(p.name)}</b> ${p.tl.length}/${target}`:`${esc([...p.name][0].toUpperCase())} ${p.tl.length}`}</span>`).join('')}</div>`;
 const swatches=(ps,mine,sel,d)=>{const taken=c=>ps.some(p=>p!==mine&&p.c===c);
   return`<label id="cl">Colour</label><div class="sw" role="group" aria-labelledby="cl">${Object.keys(COLORS).map(c=>`<button type="button" ${d}="color" data-id="${c}" style="--c:${COLORS[c]}" aria-label="${c}${taken(c)?', taken':''}" aria-pressed="${sel===c}" ${taken(c)?'disabled':''}>${sel===c?'<svg viewBox="0 0 24 24" width="24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>':''}</button>`).join('')}</div>`};
 /* the big right-or-wrong moment */
@@ -336,7 +337,7 @@ const V={
 setup(){const why=problem(),d=S.draft,ed=S.edit!==null,full=S.players.length>=MAXP,old=S.players.find(p=>p.id===S.edit),col=pick(old);
   return`<h1>Not my song</h1><p>Place your friends’ songs in the right year. You’ll never be dealt one from your own playlist.</p>
   <div class="pic" aria-hidden="true"><div style="top:16px;background:#f4e8c8"><span class="yr">1976</span></div><div class="q" style="top:78px"><span class="yr">?</span>Goes about here</div><div style="top:142px;background:#7fd6d0"><span class="yr">1995</span></div></div>
-  <div class="box"><h2 id="ml">How are you playing?</h2><div class="seg" role="group" aria-labelledby="ml" style="margin-top:12px"><button data-act="mode" data-id="one" aria-pressed="${S.mode==='one'}" ${S.room?'disabled':''}>One phone</button><button data-act="mode" data-id="many" aria-pressed="${S.mode==='many'}">Own phones</button></div>
+  ${howto()}<div class="box"><h2 id="ml">How are you playing?</h2><div class="seg" role="group" aria-labelledby="ml" style="margin-top:12px"><button data-act="mode" data-id="one" aria-pressed="${S.mode==='one'}" ${S.room?'disabled':''}>One phone</button><button data-act="mode" data-id="many" aria-pressed="${S.mode==='many'}">Own phones</button></div>
   <p class="small">${S.room?'Close the room below to go back to one phone.':S.mode==='one'?'Add everyone here, then pass this phone to whoever’s turn it is.':'This phone plays the music. Friends join on theirs.'}</p></div>
   ${S.players.length?`<div class="box"><h2>Players, ${S.players.length} of ${MAXP}</h2>${S.players.map(p=>`<div class="pl">${dot(p)}<span class="grow"><b>${esc(p.name)}</b><br><span class="small">${p.songs.length} songs${local(p)?'':', own phone'}</span></span>${local(p)?`<button data-act="edit" data-id="${p.id}">Edit</button>`:''}<button data-act="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')}
   <label id="tl">Cards needed to win</label><div class="seg" role="group" aria-labelledby="tl">${[5,7,10].map(n=>`<button data-act="target" data-id="${n}" aria-pressed="${S.target===n}">${n}</button>`).join('')}</div>
@@ -362,7 +363,7 @@ dj(){const s=S.deck[S.cur];if(!local(me())&&auto())return watch();if(auto())retu
   <button class="main" data-act="playing">It’s playing. ${local(me())?'Pass to '+esc(me().name):'Open '+esc(me().name)+'’s timeline'}</button>
   <div style="text-align:center"><button class="link small" data-act="swap">Song won’t play? Swap it</button>${signedIn()?' <button class="link small" data-act="auto">Let the game play songs</button>':''}</div>`+foot()},
 place(){if(!local(me()))return watch();const t=me().tl.map(k=>S.deck[k]);
-  return score()+`<h2>${who(me())} where does it go?</h2><p>Is the song you’re hearing older or newer than your cards? Tap where it goes, then lock it in.</p>${replay('data-act',auto())}`
+  return score()+`<h2>${who(me())} where does it go?</h2>${replay('data-act',auto())}`
   +(S.msg?`<p class="err" role="alert">${esc(S.msg)}</p><div style="text-align:center"><button class="link small" data-act="manual">Use a DJ instead</button></div>`:'')
   +gaps(t,S.gap,'data-act')+foot()+`<div class="bar"><div>${S.gap===null?'Tap where the song goes':'<button class="main" data-act="lock">Lock it in</button>'}</div></div>`},
 reveal(){const ok=right(),t=me().tl,s=S.deck[S.cur],from=owners(s);

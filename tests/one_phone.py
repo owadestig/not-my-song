@@ -21,4 +21,17 @@ with P() as p:
   g.tap('[data-act=begin]');n=0
   while S()['screen']!='win':
     n+=1;s=S();me=s['players'][s['turn']];y=s['deck'][s['cur']]['y'];g.tap('[data-act=play]');i=sum(s['deck'][k]['y']<=y for k in me['tl']);g.tap(f'[data-act=gap][data-id="{i}"]');g.tap('[data-act=lock]');assert g.inner_text('h2')=='Correct!';g.tap('[data-act=next]')
+  g.tap('[data-act=quit]')
+  while g.locator('[data-act=remove]').count():g.locator('[data-act=remove]').first.tap()
+  assert not g.locator('.how ol').is_visible();g.tap('.how summary');assert g.locator('.how ol').is_visible()
+  for i,nm in enumerate(['Wilhelmina Montgomery','Mohammed','Wes','Åsa','Maximilian','Zoe']):
+    g.fill('#name',nm);g.fill('#url','https://open.spotify.com/playlist/'+'cdefgh'[i]*22);g.tap('[data-act=add]');g.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={i+1}")
+  g.tap('[data-act=begin]')
+  for w in (375,320):
+    g.set_viewport_size({'width':w,'height':740})
+    for i in range(6):
+      g.tap('[data-act=play]');boxes=[x.bounding_box() for x in g.locator('.score span').all()];assert len(boxes)==6 and max(b['x']+b['width'] for b in boxes)<=w-10 and max(b['y'] for b in boxes)-min(b['y'] for b in boxes)<8,(w,i,boxes)
+      if i==0:g.screenshot(path=f'/tmp/six{w}.png')
+      g.locator('[data-act=gap]').first.tap();g.tap('[data-act=lock]');g.tap('[data-act=next]')
+  print('six ok')
   print('one phone turns',n,errs)
