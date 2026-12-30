@@ -50,7 +50,7 @@ const hue=y=>({195:'#f7a6c4',196:'#ff9466',197:'#f4e8c8',198:'#ff8fc7',199:'#7fd
 
 /* ---- Spotify ----
    Paste your app's Client ID between the quotes to skip the setup box. It is not a secret. Never put the Client Secret here. */
-const CLIENT_ID='';
+const CLIENT_ID='9da6e16cfd2f41aa93e0a24ee182146b';
 const SKEY=KEY+'-spotify',HERE=location.origin+location.pathname.replace(/index\.html$/,''),MAX=1000;
 let T={};try{T=JSON.parse(localStorage.getItem(SKEY))||{}}catch{}
 const keep=()=>{try{localStorage.setItem(SKEY,JSON.stringify(T))}catch{}};
