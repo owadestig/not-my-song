@@ -19,8 +19,9 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 5. Two to six players. Six preset colours, each used once: blue, pink, teal, purple, orange, brown. Green and red mean right and wrong, so they are not player colours.
 6. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right.
 7. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play, swap and DJ. This never costs the turn or the chosen spot. No extra buttons for this on the timeline.
-8. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. The top says whose turn it is, name in their colour; the bar at the bottom is the only place that says what to do next, and keeps the same size when it turns into "Lock it in". Instructions live in "How to play" before the game, not on the turn screen.
-9. The start page shows the version number, so the owner can see when GitHub has redeployed.
+8. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. The top says whose turn it is, name in their colour; the bar at the bottom is the only place that says what to do next, and keeps the same size when it turns into "Lock it in". It is one line, never a name. Instructions live in "How to play" before the game, not on the turn screen.
+9. Most players use iPhones with rounded screens. Anything at the bottom edge is a full-bleed colour (the current player's), with buttons as pills well inside the corners and the safe area.
+10. The start page shows the version number, so the owner can see when GitHub has redeployed.
 
 ## Two ways to play
 
@@ -106,3 +107,4 @@ All 30 December 2026.
 - **12:** compact scores that fit six players, and instructions moved to "How to play" on the start and join pages.
 - **13:** tapping the record while placing grows it back into the full record page, replacing the buttons under it.
 - **14:** songs that everyone has are no longer left out, and versions of the same song are matched more carefully. One prompt in the bottom bar instead of two, and nothing jumps when a spot is picked.
+- **15:** the bottom bar is filled with the player's colour, with a pill button that suits rounded iPhone screens.
