@@ -1,0 +1,95 @@
+import os
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
+from playwright.sync_api import sync_playwright as P
+from urllib.parse import urlparse,parse_qs
+import json,subprocess,time,os,random
+random.seed(4)
+if os.path.exists('/tmp/relay.log'):os.remove('/tmp/relay.log')
+import shutil
+shutil.rmtree('/tmp/srv',ignore_errors=True);shutil.copytree(ROOT,'/tmp/srv',ignore=shutil.ignore_patterns('.git','tests'))
+_=open('/tmp/srv/index.html').read().replace('wss://broker.emqx.io:8084/mqtt','ws://127.0.0.1:9002').replace('wss://broker.hivemq.com:8884/mqtt','ws://127.0.0.1:9001');open('/tmp/srv/index.html','w').write(_)
+W=subprocess.Popen(['python3','-m','http.server','8123','-d','/tmp/srv','--bind','127.0.0.1'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+R=subprocess.Popen(['node','relay.js'],cwd=ROOT+'tests');time.sleep(1.5)
+D=ROOT;U='http://127.0.0.1:8123/'
+H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'};plays=[];who=[0]
+def mk(n):
+ def f(rt):
+  q=rt.request;u=urlparse(q.url)
+  j=lambda o,c=200:rt.fulfill(status=c,headers=H,content_type='application/json',body=json.dumps(o))
+  if u.port==8123:
+    return rt.continue_()
+  if q.method=='OPTIONS':return rt.fulfill(status=200,headers=H)
+  if 'spotify' in u.hostname:assert n=='host',n
+  if '/playlists/' in u.path:
+    k=u.path.split('/')[3][0]
+    if k=='x':return j({},404)
+    return j({'total':60,'items':[{'item':{'id':f'{k}{i:021d}','name':f'Song {k}{i:02d}','artists':[{'name':'Artist '+k}],'album':{'release_date':str(1955+(i*11+ord(k))%70)}}} for i in range(60)]})
+  if u.path.endswith('/play'):plays.append(q.post_data);return rt.fulfill(status=204,headers=H)
+  rt.abort()
+ return f
+L='https://open.spotify.com/playlist/'
+try:
+ with P() as p:
+  b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'));errs=[]
+  def phone(n,url):
+    g=b.new_context(viewport={'width':375,'height':740},has_touch=True,is_mobile=True).new_page();g.set_default_timeout(25000);g.on('pageerror',lambda e:errs.append(n+': '+str(e)));g.route('**/*',mk(n));g.goto(url);return g
+  h=phone('host',U);h.evaluate("localStorage['not-my-song-1-spotify']=JSON.stringify({access:'t',refresh:'r',until:Date.now()+9e6})");h.reload()
+  S=lambda:json.loads(h.evaluate("localStorage['not-my-song-1']"))
+  h.tap('[data-act=mode][data-id=many]');t=time.time();h.tap('[data-act=invite]');h.wait_for_selector('.qr svg');print('room open after',round(time.time()-t,1),'s',S()['room'][0]);link=U+'#'+S()['room']
+  h.wait_for_selector('text=Ready for people');h.locator('.qr').scroll_into_view_if_needed();h.screenshot(path='/tmp/m1.png')
+  G={}
+  for n in ['Ben','Cy']:
+    g=G[n]=phone(n,link);g.wait_for_selector('#gname')
+    if n=='Ben':
+      g.fill('#gname','Ben');g.fill('#gurl',L+'x'*22);g.tap('[data-g=join]');g.wait_for_selector('.err');print(g.inner_text('.err'))
+    g.fill('#gname',n);g.fill('#gurl',L+n[0].lower()*22);g.tap('[data-g=join]');g.wait_for_selector(f'text=You’re in, {n}')
+  # host types while a friend changes details
+  h.locator('#name').focus();h.keyboard.type('An');G['Cy'].tap('[data-g=edit]');G['Cy'].fill('#gname','Cyd');G['Cy'].tap('[data-g=join]');G['Cy'].wait_for_selector('text=in, Cyd');G['Cyd']=G.pop('Cy')
+  h.wait_for_timeout(200);h.keyboard.type('a');print('host field',h.input_value('#name'))
+  h.fill('#url',L+'a'*22);h.tap('[data-act=add]');h.wait_for_function("document.querySelectorAll('[data-act=remove]').length==3")
+  cs=[p['c'] for p in S()['players']];print('colours',cs);assert len(set(cs))==3
+  G['Cyd'].tap('[data-g=edit]');G['Cyd'].wait_for_function("document.querySelectorAll('.sw button:disabled').length==2");G['Cyd'].screenshot(path='/tmp/m2.png',full_page=True);G['Cyd'].tap('[data-g=color][data-id=brown]');G['Cyd'].tap('[data-g=join]');G['Cyd'].wait_for_selector('text=in, Cyd');assert S()['players'][1]['c']=='brown';h.tap('[data-act=begin]');late=phone('late',link);late.wait_for_selector('text=started without you')
+  n=0;shots=0;done=set()
+  while S()['screen']!='win' and n<80:
+    s=S();me=s['players'][s['turn']];cur=s['deck'][s['cur']];assert me['id'] not in cur['o'];n+=1
+    remote=bool(me.get('cid'));g=G[me['name']] if remote else h;a='data-g' if remote else 'data-act'
+    if n==4 and remote:g.reload()
+    if n==5:h.reload();h.wait_for_timeout(1500)
+    k=len(plays);g.tap(f'[{a}=play]');g.wait_for_selector(f'[{a}=gap]');g.wait_for_timeout(250);assert len(plays)==k+1 and cur['u'] in plays[-1]
+    assert cur['t'] not in g.inner_text('#app')
+    ys=[s['deck'][x]['y'] for x in me['tl']];i=sum(y<=cur['y'] for y in ys)
+    if random.random()<.3:i=0
+    if remote and not shots and len(ys)>=2:
+      shots=1;o=G['Cyd' if me['name']=='Ben' else 'Ben'];g.tap(f'[data-g=gap][data-id="{i}"]');g.wait_for_timeout(200);g.screenshot(path='/tmp/m3.png');o.screenshot(path='/tmp/m4.png')
+      if n%2:pass
+    else:g.tap(f'[{a}=gap][data-id="{i}"]')
+    if n==7:g.context.set_offline(True);g.wait_for_timeout(500)
+    g.tap(f'[{a}=lock]')
+    if n==7:g.wait_for_timeout(1000);g.context.set_offline(False)
+    exp=(i==0 or ys[i-1]<=cur['y']) and (i==len(ys) or cur['y']<=ys[i])
+    g.wait_for_selector(f'[{a}=next]');assert g.inner_text('h2')==('Correct!' if exp else 'Not quite')
+    if exp and 'ok' not in done:done.add('ok');g.wait_for_timeout(900);g.screenshot(path='/tmp/m5.png')
+    if not exp and 'no' not in done:done.add('no');g.wait_for_timeout(900);g.screenshot(path='/tmp/m6.png')
+    if g.evaluate('scrollY')!=0:raise Exception('scrolled')
+    q=S()['n'];g.tap(f'[{a}=next]')
+    for _ in range(80):
+      if S()['n']!=q or S()['screen']=='win':break
+      time.sleep(.1);h.evaluate('1')
+    else:raise Exception('stuck '+S()['screen'])
+    if remote:g.wait_for_timeout(150)
+    for z in [h,*G.values()]:assert z.evaluate('document.documentElement.scrollWidth')<=375
+  print('turns',n,'plays',len(plays),S()['screen'],[ (p['name'],len(p['tl'])) for p in S()['players']])
+  for z in G.values():z.wait_for_selector('text=winning timeline')
+  h.tap('[data-act=begin]');G['Ben'].wait_for_selector('.score');print('round 2 ok');h.tap('[data-act=askquit]');h.tap('[data-act=quit]')
+  late.wait_for_selector('#gname')
+  for i in range(3):
+    h.fill('#name',f'P{i}');h.fill('#url',L+'def'[i]*22);h.tap('[data-act=add]');h.wait_for_function(f"document.querySelectorAll('[data-act=remove]').length=={4+i}")
+  assert h.locator('#name').count()==0 and len({p['c'] for p in S()['players']})==6;late.wait_for_selector('text=This game is full');print('cap ok')
+  while h.locator('[data-act=remove]').count():h.locator('[data-act=remove]').first.tap()
+  h.tap('[data-act=closeroom]');G['Ben'].wait_for_selector('text=a wrap');print('closed ok; errors',errs)
+  l=open('/tmp/relay.log').read();print('plaintext leak:',any(w in l for w in ['Ben','Song','spotify']),l.count('\n'))
+finally:R.terminate();W.terminate()
+from PIL import Image
+f=[Image.open(f'/tmp/m{i}.png').convert('RGB') for i in range(1,7)];o=Image.new('RGB',(375*6,1100),'white')
+for i,x in enumerate(f):o.paste(x,(375*i,0))
+o.save('/tmp/m.png')

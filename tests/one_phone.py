@@ -1,0 +1,24 @@
+import os
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
+from playwright.sync_api import sync_playwright as P
+import json
+U='https://owadestig.github.io/not-my-song/';H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
+def h(r):
+  u=r.request.url
+  if u.startswith(U):return r.fulfill(content_type='text/html',body=open(ROOT+'index.html').read())
+  if r.request.method=='OPTIONS':return r.fulfill(status=200,headers=H)
+  if '/play' in u and 'playlists' in u:
+    k=u.split('/playlists/')[1][0];return r.fulfill(headers=H,content_type='application/json',body=json.dumps({'total':40,'items':[{'item':{'id':f'{k}{i:021d}','name':f'S{k}{i}','artists':[{'name':k}],'album':{'release_date':str(1960+i)}}} for i in range(40)]}))
+  if '/me/player/play' in u:return r.fulfill(status=204,headers=H)
+  r.abort()
+with P() as p:
+  g=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome')).new_context(viewport={'width':375,'height':740},has_touch=True,is_mobile=True).new_page();errs=[];g.on('pageerror',lambda e:errs.append(str(e)));g.route('**/*',h);g.goto(U)
+  g.evaluate("localStorage['not-my-song-1-spotify']=JSON.stringify({access:'t',refresh:'r',until:Date.now()+9e6})");g.reload()
+  S=lambda:json.loads(g.evaluate("localStorage['not-my-song-1']"))
+  for i,n in enumerate(['Ana','Ben']):
+    g.fill('#name',n);g.fill('#url','https://open.spotify.com/playlist/'+'ab'[i]*22);g.tap('[data-act=add]');g.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={i+1}")
+  print(g.inner_text('#app').split('\n')[-1],'| invite shown:',g.locator('[data-act=invite]').count());g.screenshot(path='/tmp/one.png',full_page=True)
+  g.tap('[data-act=begin]');n=0
+  while S()['screen']!='win':
+    n+=1;s=S();me=s['players'][s['turn']];y=s['deck'][s['cur']]['y'];g.tap('[data-act=play]');i=sum(s['deck'][k]['y']<=y for k in me['tl']);g.tap(f'[data-act=gap][data-id="{i}"]');g.tap('[data-act=lock]');assert g.inner_text('h2')=='Correct!';g.tap('[data-act=next]')
+  print('one phone turns',n,errs)

@@ -1,0 +1,1 @@
+{"private":true,"description":"Local relay for the several-phones test","dependencies":{"aedes":"0.51.3","ws":"^8"}}

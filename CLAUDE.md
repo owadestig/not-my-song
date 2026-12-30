@@ -1,0 +1,99 @@
+# Not my song: project notes
+
+Read this first. It is the living record of the project. Update it in the same commit as any change that makes it untrue. This repository is public, so put no private details here.
+
+## What it is
+
+A phone-friendly web game in the spirit of music timeline card games. Live at https://owadestig.github.io/not-my-song/
+
+- Each player adds a Spotify playlist.
+- On your turn a mystery song plays. You place it on your own timeline by year.
+- Right: you keep the card. Wrong: it is discarded. First to 5, 7 or 10 cards wins.
+
+## Rules that must hold
+
+1. **Nobody is ever dealt a song from their own playlist.** If two players share a song, neither gets it.
+2. The game never shows the title, artist or year before the guess is locked in.
+3. The player whose turn it is can place the song while it is playing. Never wait for Spotify's reply before opening the timeline.
+4. Two to six players. Six preset colours, each used once: blue, pink, teal, purple, orange, brown. Green and red mean right and wrong, so they are not player colours.
+5. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right.
+6. The start page shows the version number, so the owner can see when GitHub has redeployed.
+
+## Two ways to play
+
+- **One phone:** everyone is added on one phone, which is passed around.
+- **Own phones:** one main phone is signed in to Spotify, connected to the speaker and runs the game. Friends scan a code, add a name, colour and playlist link, and see their own timeline. They do not sign in. The host can play on the main phone too.
+
+## Stack
+
+- `index.html`: the whole game in plain HTML, CSS and JavaScript. No framework, no build step.
+- `mqtt.min.js`, `qrcode.js`: the only libraries, bundled. Licences are in `THIRD-PARTY.txt`.
+- GitHub Pages serves the `main` branch from the root. Every push redeploys.
+- No server and no database. State is in `localStorage`: `not-my-song-1` (game), `-spotify` (sign-in), `-guest` (a friend's phone). Keep these keys, or convert old data.
+
+### Spotify
+
+- Sign-in is PKCE from the browser. The Client ID is in `index.html` and is not secret. **Never add the Client Secret.**
+- The redirect address registered with Spotify is `https://owadestig.github.io/not-my-song/`, with the final slash.
+- The app is on Spotify's Personal tier. Only the host signs in, so its user limit does not matter.
+- Playlists come from `GET /playlists/{id}/items`, up to 1000 songs. Private playlists and Spotify's own editorial playlists fail.
+- Years come from the album's release date, so remasters and compilations can be wrong. "Year looks wrong?" on the result screen fixes one and judges the guess again.
+- Songs without a Spotify ID (samples, pasted lists) are looked up by search when played.
+- "Where songs play" has two settings:
+  - **Spotify app** (default): Web API playback on the active device. The app must have been used recently, or Spotify answers 404.
+  - **In the game:** Spotify's Web Playback SDK inside the page. Needs extra permissions, so it asks for a new sign-in. Developers report trouble with it in iPhone Safari.
+- DJ mode, where someone opens the song in Spotify by hand, is the fallback.
+- A web page cannot bring itself back to the front after the Spotify app opens. Avoid opening the app.
+
+### Talking between phones
+
+- The main phone holds the only real game state. It publishes a `picture()` of it; friends' phones send taps (`tell()` to `onTap()`).
+- Messages go over MQTT through free public relays: `broker.emqx.io`, then `broker.hivemq.com` if the first fails when the room opens. No uptime promise.
+- Everything is AES-GCM encrypted. The key comes from the secret in the invite link's `#` part, which the relay never sees.
+- Taps carry an increasing id and are resent until acknowledged. They also carry the turn number `n`, so late ones are ignored.
+- `picture()` must never include the mystery song before the result.
+- The main phone must stay open on the game. The others show "Reconnecting" until it is back.
+
+## Making a change
+
+1. Edit `index.html`. Raise `VERSION` and set `UPDATED` (Jamaica time) in every commit that is pushed.
+2. Run the tests.
+3. Add a line to the version history below, and correct anything above that changed.
+4. Push to `main`, then check that the "pages build and deployment" run succeeded. Browsers can show the old page for about ten minutes.
+
+### Tests
+
+They use Python Playwright, Chrome and a simulated Spotify. Nothing has access to a real account.
+
+```
+cd tests && npm install && cd ..
+python3 tests/several_phones.py   # main phone, two friends, reloads, a dropout, full game, colours, limit
+python3 tests/one_phone.py        # passing one phone around
+python3 tests/playback.py         # sample songs, sleeping Spotify, playing in the game
+```
+
+Set `CHROME` if Chrome is not at `/usr/bin/google-chrome`. They need port 8123 and 9001 free.
+
+## Not yet confirmed on real phones
+
+- "In the game" playback, above all in iPhone Safari.
+- Several real phones through the public relays.
+- A full game with six people.
+
+Confirmed by the owner: sign-in and starting a song through Spotify.
+
+## Ideas not started
+
+- Our own relay, if the public ones prove unreliable.
+
+## Version history
+
+All 30 December 2026.
+
+- **1 to 3:** first hosted version with playlist links, then the Client ID built in.
+- **4:** timeline opens as soon as the record is tapped; cards and gaps are easier to tap.
+- **5:** own phones mode with a main phone, invite code and a timeline each.
+- **6:** version number on the start page.
+- **7:** choice between one phone and own phones.
+- **8:** player colours, six-player limit, clear right or wrong screen, songs without IDs play in the background, "In the game" playback setting.
+- **9:** these notes, and the tests moved into the repository.
