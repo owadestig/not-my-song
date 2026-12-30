@@ -32,6 +32,7 @@ with P() as p:
     for i in range(6):
       g.tap('[data-act=play]');boxes=[x.bounding_box() for x in g.locator('.score span').all()];assert len(boxes)==6 and max(b['x']+b['width'] for b in boxes)<=w-10 and max(b['y'] for b in boxes)-min(b['y'] for b in boxes)<8,(w,i,boxes)
       if i==0:g.screenshot(path=f'/tmp/six{w}.png')
-      g.locator('[data-act=gap]').first.tap();g.tap('[data-act=lock]');g.tap('[data-act=next]')
+      z=lambda:g.evaluate("[document.querySelector('.bar').offsetHeight,document.querySelector('#app').scrollHeight]")
+      g.wait_for_timeout(550);b4=z();i==0 and g.screenshot(path='/tmp/bar0.png');g.locator('[data-act=gap]').first.tap();g.wait_for_timeout(300);assert z()==b4,('page jumped',b4,z());i==0 and w==375 and g.screenshot(path='/tmp/bar1.png');w==375 and i==0 and __import__('shutil').copy('/tmp/bar0.png','/tmp/bar00.png');g.tap('[data-act=lock]');g.tap('[data-act=next]')
   print('six ok')
   print('one phone turns',n,errs)

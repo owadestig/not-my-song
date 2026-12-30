@@ -12,14 +12,15 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 
 ## Rules that must hold
 
-1. **Nobody is ever dealt a song from their own playlist.** If two players share a song, neither gets it.
-2. The game never shows the title, artist or year before the guess is locked in.
-3. The player whose turn it is can place the song while it is playing. Never wait for Spotify's reply before opening the timeline.
-4. Two to six players. Six preset colours, each used once: blue, pink, teal, purple, orange, brown. Green and red mean right and wrong, so they are not player colours.
-5. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right.
-6. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play, swap and DJ. This never costs the turn or the chosen spot. No extra buttons for this on the timeline.
-7. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. Instructions live in "How to play" before the game, not on the turn screen.
-8. The start page shows the version number, so the owner can see when GitHub has redeployed.
+1. **Nobody is dealt a song from their own playlist, with one exception:** a song that every player has can go to anyone, so it isn't lost. A song shared by some players goes to someone who doesn't have it.
+2. **No song comes up twice in a game**, whoever's playlists it is in. Songs match on title and first artist, ignoring version notes such as "Remastered 2011", because Spotify gives one song several IDs. The earliest year wins.
+3. The game never shows the title, artist or year before the guess is locked in.
+4. The player whose turn it is can place the song while it is playing. Never wait for Spotify's reply before opening the timeline.
+5. Two to six players. Six preset colours, each used once: blue, pink, teal, purple, orange, brown. Green and red mean right and wrong, so they are not player colours.
+6. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right.
+7. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play, swap and DJ. This never costs the turn or the chosen spot. No extra buttons for this on the timeline.
+8. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. The top says whose turn it is, name in their colour; the bar at the bottom is the only place that says what to do next, and keeps the same size when it turns into "Lock it in". Instructions live in "How to play" before the game, not on the turn screen.
+9. The start page shows the version number, so the owner can see when GitHub has redeployed.
 
 ## Two ways to play
 
@@ -28,7 +29,7 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 
 ## Stack
 
-- `index.html`: the whole game in plain HTML, CSS and JavaScript. No framework, no build step.
+- `index.html`: the whole game in plain HTML, CSS and JavaScript. No framework, no build step. The owner has decided to keep it that way for now. If it keeps growing after a real game night, consider moving to Svelte while it is still small.
 - `mqtt.min.js`, `qrcode.js`: the only libraries, bundled. Licences are in `THIRD-PARTY.txt`.
 - GitHub Pages serves the `main` branch from the root. Every push redeploys.
 - No server and no database. State is in `localStorage`: `not-my-song-1` (game), `-spotify` (sign-in), `-guest` (a friend's phone). Keep these keys, or convert old data.
@@ -71,6 +72,7 @@ They use Python Playwright, Chrome and a simulated Spotify. Nothing has access t
 cd tests && npm install && cd ..
 python3 tests/several_phones.py   # main phone, two friends, reloads, a dropout, full game, colours, limit
 python3 tests/one_phone.py        # passing one phone around
+python3 tests/shared_songs.py     # duplicates, songs everyone has, identical playlists
 python3 tests/playback.py         # sample songs, sleeping Spotify, playing in the game
 ```
 
@@ -103,3 +105,4 @@ All 30 December 2026.
 - **11:** the chosen spot shows a card in the player's colour saying "Your guess here"; confetti stops when the next turn starts.
 - **12:** compact scores that fit six players, and instructions moved to "How to play" on the start and join pages.
 - **13:** tapping the record while placing grows it back into the full record page, replacing the buttons under it.
+- **14:** songs that everyone has are no longer left out, and versions of the same song are matched more carefully. One prompt in the bottom bar instead of two, and nothing jumps when a spot is picked.
