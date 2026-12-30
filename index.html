@@ -44,6 +44,7 @@ summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-le
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
+const VERSION='6',UPDATED='30 Dec 2026, 10:07'; /* raise the number with every commit */
 const KEY='not-my-song-1',app=document.getElementById('app');
 const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',text:''},msg:'',manual:false,turn:0,cur:null,gap:null,deck:{},used:[],asked:null,room:'',acks:{},errs:{},busy:{},n:0});
 let S=fresh();
@@ -176,6 +177,7 @@ const stale=()=>!!G.v&&Date.now()-G.seen>40000;
 const flush=()=>{if(G.up&&G.q[0])G.net.send('tap',G.q[0])};
 function tell(act,more={}){G.q.push({cid:G.cid,id:Math.max(Date.now(),(G.last||0)+1),n:G.v?.n,act,...more});G.last=G.q.at(-1).id;gsave();if(G.q.length===1)flush();gdraw(true)}
 const waiting=a=>G.q.some(m=>m.act===a);
+const version=()=>`<p class="small" style="text-align:center;margin-top:22px">Version ${VERSION}, updated ${UPDATED}</p>`;
 const spin='<div class="mini" role="img" aria-label="Song playing"></div>';
 const stack=(tl,t='Your timeline')=>`<h2 style="margin-top:22px">${t}</h2>${tl.map(s=>`<div class="slot">${face(s)}</div>`).join('')}`;
 function gview(){const v=G.v;
@@ -186,10 +188,10 @@ function gview(){const v=G.v;
   const err=t=>t?`<p class="err" role="alert">${esc(t)}</p>`:'',away=(!G.up||stale())?'<p class="err" role="status">Reconnecting. Make sure the game is open on the main phone.</p>':'';
   const busy=waiting('join')||v.busy[G.cid];
   if(v.screen==='setup'){const list=`<div class="box"><h2>Who’s in</h2>${v.players.length?v.players.map(p=>`<div class="pl"><b class="grow">${esc(p.name)}</b><span class="small">${p.songs} songs</span></div>`).join(''):'<p>Nobody yet. Be the first.</p>'}</div>`;
-    if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. You’ll never be dealt your own. Waiting for the host to start.</p>${list}<button data-g="edit" style="width:100%">Change name or playlist</button>`;
+    if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. You’ll never be dealt your own. Waiting for the host to start.</p>${list}<button data-g="edit" style="width:100%">Change name or playlist</button>`+version();
     return`${away}<h1>Join the game</h1><p>Add your playlist. Your friends will have to guess your songs.</p><div class="box">${err(!busy&&v.errs[G.cid])}
     <label for="gname">Your name</label><input id="gname" maxlength="20" autocomplete="off" value="${esc(G.name)}"><label for="gurl">Spotify playlist link</label><input id="gurl" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(G.url)}">
-    <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${list}`}
+    <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${list}`+version()}
   if(!mine&&v.screen!=='win')return bar+away+'<h1>Game on</h1><p>This round started without you. Keep this page open and you can join the next one.</p>';
   if(v.screen==='win')return winners(v.players,v.target)+'<p>The host can start another round.</p>';
   const my=cur===mine;
@@ -293,7 +295,7 @@ setup(){const why=problem(),d=S.draft,ed=S.edit!==null;
   <details><summary>No link? Add songs another way</summary><label for="file">Playlist file (CSV)</label><input id="file" type="file" accept=".csv,.txt,text/csv,text/plain">
   <label for="text">Or paste songs, one per line</label><textarea id="text" rows="4" placeholder="Dancing Queen - ABBA - 1976">${esc(d.text)}</textarea></details>
   <button class="main" data-act="add" id="addbtn">${ed?'Save player':'Add player'}</button>${ed?'<button class="link" data-act="cancel">Cancel</button>':''}</div>
-  ${S.players.length?'':'<button style="width:100%" data-act="sample">Try it with sample playlists</button>'}`},
+  ${S.players.length?'':'<button style="width:100%" data-act="sample">Try it with sample playlists</button>'}`+version()},
 dj(){const s=S.deck[S.cur];if(!local(me())&&auto())return watch();if(auto())return score()+`<h2>${esc(me().name)}, you’re up</h2><p>Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!</p>
   ${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}
   <button class="disc" data-act="play" aria-label="Play the mystery song"><span>Play</span></button>
