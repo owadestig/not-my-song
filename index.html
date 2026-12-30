@@ -35,7 +35,7 @@ summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-le
 .c{display:flex;align-items:center;gap:14px;border-radius:16px;padding:12px 16px;min-height:72px}.c .yr{font-size:28px;flex:none}.c b,.c small{display:block;overflow-wrap:anywhere;line-height:1.25}.c small{font-size:15px}
 .myst{background:var(--ink);color:#fff;animation:pop .22s}.bad{background:var(--red);color:#fff;animation:drop .5s}.good{outline:4px solid #178a4c;outline-offset:-4px;animation:pop .3s}
 @keyframes pop{from{transform:scale(.9)}}@keyframes drop{from{transform:translateY(-14px) rotate(-2deg)}}
-.gap{display:block;width:100%;min-height:44px;padding:8px;margin:7px 0;background:none;border:2px dashed #23113688;font-size:15px}.slot{margin:7px 0}
+.gap{display:block;width:100%;min-height:54px;padding:8px;margin:7px 0;background:#fff6;border:2px dashed var(--ink);font-size:16px}[data-near]{cursor:pointer}.slot{margin:7px 0}
 .bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:3px solid var(--ink);padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}.bar>div{max-width:524px;margin:auto;text-align:center;font-weight:800}
 </style></head><body>
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
@@ -172,11 +172,11 @@ dj(){const s=S.deck[S.cur];if(signedIn()&&s.u&&!S.manual)return score()+`<h2>${e
   <p style="text-align:center">Press play, then come back here.</p>
   <button class="main" data-act="playing">It’s playing. Pass to ${esc(me().name)}</button>
   <div style="text-align:center"><button class="link small" data-act="swap">Song won’t play? Swap it</button>${signedIn()?' <button class="link small" data-act="auto">Let the game play songs</button>':''}</div>`+foot()},
-place(){const t=me().tl;let h=score()+`<h2>${esc(me().name)}, where does it go?</h2><p>Oldest at the top. Tap a gap to place the song.</p>${signedIn()&&!S.manual&&S.deck[S.cur].u?'<button data-act="again" style="width:100%;margin-bottom:8px">Play it again</button>':''}${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}`;
+place(){const t=me().tl;let h=score()+`<h2>${esc(me().name)}, where does it go?</h2><p>Is the song you’re hearing older or newer than your cards? Tap where it goes, then lock it in.</p>${signedIn()&&!S.manual&&S.deck[S.cur].u?'<button data-act="again" style="width:100%;margin-bottom:8px">Play it again</button>':''}${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p><div style="text-align:center"><button class="link small" data-act="swap">Swap song</button> <button class="link small" data-act="manual">Use a DJ instead</button></div>`:''}`;
   for(let i=0;i<=t.length;i++){const a=t[i-1]&&yr(t[i-1]),b=t[i]&&yr(t[i]);
     h+=S.gap===i?'<div class="c myst slot"><span class="yr">?</span><b>Mystery song</b></div>':`<button class="gap" data-act="gap" data-id="${i}">${!a?'Before '+b:!b?'After '+a:a===b?'Also '+a:`Between ${a} and ${b}`}</button>`;
-    if(t[i])h+=card(t[i])}
-  return h+foot()+`<div class="bar"><div>${S.gap===null?'Pick a gap above':'<button class="main" data-act="lock">Lock it in</button>'}</div></div>`},
+    if(t[i])h+=`<div data-near="${i}">${card(t[i])}</div>`}
+  return h+foot()+`<div class="bar"><div>${S.gap===null?'Tap where the song goes':'<button class="main" data-act="lock">Lock it in</button>'}</div></div>`},
 reveal(){const ok=right(),t=me().tl,s=S.deck[S.cur],from=S.players.filter(p=>s.o.includes(p.id)).map(p=>p.name).join(' and ');
   let h=score()+`<h2 role="status">${ok?'Got it!':'Not quite'}</h2><p>${ok?`${esc(me().name)} keeps the card.`:`It’s from ${s.y}, so the card is discarded.`} From ${esc(from)}’s playlist.${s.u?` <a href="https://open.spotify.com/track/${esc(s.u)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</p>`;
   for(let i=0;i<=t.length;i++){if(S.gap===i)h+=`<div class="slot" id="new">${card(S.cur,ok?'good':'bad')}</div>`;if(t[i])h+=`<div class="slot">${card(t[i])}</div>`}
@@ -242,12 +242,13 @@ sample(){S.players=Object.entries(SAMPLE).map(([name,t])=>({id:uid(),name,songs:
 signin(){const c=document.getElementById('cid');if(c){const v=c.value.trim();if(!/^[0-9a-f]{32}$/i.test(v)){S.msg='That Client ID doesn’t look right. It’s 32 letters and numbers.';draw();document.getElementById('form').scrollIntoView();return}T.cid=v;keep()}S.msg='';save();signIn()},
 signout(){T={cid:T.cid};keep();draw()},forget(){T={};keep();draw()},
 async copy(_,b){try{await navigator.clipboard.writeText(HERE);b.textContent='Copied'}catch{b.textContent='Select it above to copy'}},
-async play(_,b){b.disabled=true;const k=S.cur;S.msg='';try{await playSong(S.deck[k].u);if(S.cur!==k||S.screen!=='dj')return;S.screen='place'}catch(e){S.msg=e.nice?e.message:'Couldn’t reach Spotify. Check your connection and try again.'}draw(true)},
-async again(_,b){b.disabled=true;S.msg='';try{await playSong(S.deck[S.cur].u)}catch(e){S.msg=e.nice?e.message:'Couldn’t reach Spotify. Check your connection and try again.'}if(S.screen==='place')draw()},
-manual(){S.manual=true;S.msg='';draw(true)},auto(){S.manual=false;draw(true)},
+play(){S.screen='place';draw(true);A.again()}, /* move on at once: Spotify's answer can be slow or lost even when the song plays */
+async again(){const k=S.cur,here=()=>S.cur===k&&S.screen==='place';if(S.msg){S.msg='';draw()}
+  try{await playSong(S.deck[k].u)}catch(e){if(here()){S.msg=e.nice?e.message:'Couldn’t hear back from Spotify. If the song is playing, carry on. If not, tap Play it again.';draw()}}},
+manual(){S.manual=true;S.screen='dj';S.gap=null;S.msg='';draw(true)},auto(){S.manual=false;draw(true)},
 begin(){S.asked=null;S.msg='';begin();draw(true)},
 playing(){S.screen='place';S.asked=null;draw(true)},
-swap(){S.msg='';const k=deal(me());if(k)S.cur=k;else advance();draw(true)},
+swap(){S.msg='';S.screen='dj';S.gap=null;const k=deal(me());if(k)S.cur=k;else advance();draw(true)},
 gap(i){S.gap=+i;draw()},
 lock(){S.msg='';S.screen='reveal';draw();document.getElementById('new').scrollIntoView({block:'center'})},
 fix(){const y=+document.getElementById('year').value;if(y>=1900&&y<=new Date().getFullYear()+1){S.deck[S.cur].y=y;
@@ -255,7 +256,8 @@ fix(){const y=+document.getElementById('year').value;if(y>=1900&&y<=new Date().g
 next(){const p=me();if(right())p.tl.splice(S.gap,0,S.cur);if(p.tl.length>=S.target)S.screen='win';else advance();draw(true)},
 askquit(){S.asked='quit';draw()},noquit(){S.asked=null;draw()},
 quit(){S.screen='setup';S.asked=null;draw(true)}};
-app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)A[b.dataset.act](b.dataset.id,b)});
+app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)return A[b.dataset.act](b.dataset.id,b);
+  const n=e.target.closest('[data-near]');if(n){const q=n.getBoundingClientRect();A.gap(+n.dataset.near+(e.clientY>q.top+q.height/2?1:0))}});
 app.addEventListener('input',e=>{if(e.target.id in S.draft){S.draft[e.target.id]=e.target.value;save()}});
 (async()=>{let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s&&V[s.screen]){S={...fresh(),...s};S.draft={...fresh().draft,...s.draft}}
 await finishSignIn();draw()})();
