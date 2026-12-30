@@ -44,9 +44,9 @@ summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-le
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
-const VERSION='6',UPDATED='30 Dec 2026, 10:07'; /* raise the number with every commit */
+const VERSION='7',UPDATED='30 Dec 2026, 10:08'; /* raise the number with every commit */
 const KEY='not-my-song-1',app=document.getElementById('app');
-const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',text:''},msg:'',manual:false,turn:0,cur:null,gap:null,deck:{},used:[],asked:null,room:'',acks:{},errs:{},busy:{},n:0});
+const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',text:''},msg:'',manual:false,turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0});
 let S=fresh();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
@@ -284,10 +284,12 @@ const V={
 setup(){const why=problem(),d=S.draft,ed=S.edit!==null;
   return`<h1>Not my song</h1><p>Place your friends’ songs in the right year. You’ll never be dealt one from your own playlist.</p>
   <div class="pic" aria-hidden="true"><div style="top:16px;background:#f4e8c8"><span class="yr">1976</span></div><div class="q" style="top:78px"><span class="yr">?</span>Goes about here</div><div style="top:142px;background:#7fd6d0"><span class="yr">1995</span></div></div>
+  <div class="box"><h2 id="ml">How are you playing?</h2><div class="seg" role="group" aria-labelledby="ml" style="margin-top:12px"><button data-act="mode" data-id="one" aria-pressed="${S.mode==='one'}" ${S.room?'disabled':''}>One phone</button><button data-act="mode" data-id="many" aria-pressed="${S.mode==='many'}">Own phones</button></div>
+  <p class="small">${S.room?'Close the room below to go back to one phone.':S.mode==='one'?'Add everyone here, then pass this phone to whoever’s turn it is.':'This phone plays the music. Friends join on theirs.'}</p></div>
   ${S.players.length?`<div class="box"><h2>Players</h2>${S.players.map(p=>`<div class="pl"><span class="grow"><b>${esc(p.name)}</b><br><span class="small">${p.songs.length} songs${local(p)?'':', own phone'}</span></span>${local(p)?`<button data-act="edit" data-id="${p.id}">Edit</button>`:''}<button data-act="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')}
   <label id="tl">Cards needed to win</label><div class="seg" role="group" aria-labelledby="tl">${[5,7,10].map(n=>`<button data-act="target" data-id="${n}" aria-pressed="${S.target===n}">${n}</button>`).join('')}</div>
   <p class="small">${why?esc(why):'Everyone starts with one card face up.'}</p><button class="main" data-act="begin" ${why?'disabled':''}>Start game</button></div>`:''}
-  ${spot()}${invites()}<div class="box" id="form"><h2>${ed?'Edit player':S.room?'Playing on this phone too?':'Add a player on this phone'}</h2>
+  ${spot()}${S.mode==='many'?invites():''}<div class="box" id="form"><h2>${ed?'Edit player':S.room?'Playing on this phone too?':'Add a player on this phone'}</h2>
   ${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}
   <label for="name">Name</label><input id="name" maxlength="20" autocomplete="off" value="${esc(d.name)}">
   <label for="url">Spotify playlist link</label><input id="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(d.url)}">
@@ -296,7 +298,7 @@ setup(){const why=problem(),d=S.draft,ed=S.edit!==null;
   <label for="text">Or paste songs, one per line</label><textarea id="text" rows="4" placeholder="Dancing Queen - ABBA - 1976">${esc(d.text)}</textarea></details>
   <button class="main" data-act="add" id="addbtn">${ed?'Save player':'Add player'}</button>${ed?'<button class="link" data-act="cancel">Cancel</button>':''}</div>
   ${S.players.length?'':'<button style="width:100%" data-act="sample">Try it with sample playlists</button>'}`+version()},
-dj(){const s=S.deck[S.cur];if(!local(me())&&auto())return watch();if(auto())return score()+`<h2>${esc(me().name)}, you’re up</h2><p>Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!</p>
+dj(){const s=S.deck[S.cur];if(!local(me())&&auto())return watch();if(auto())return score()+`<h2>${esc(me().name)}, you’re up</h2><p>${S.players.filter(local).length>1?`Pass the phone to ${esc(me().name)}. `:''}Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!</p>
   ${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}
   <button class="disc" data-act="play" aria-label="Play the mystery song"><span>Play</span></button>
   <div style="text-align:center"><button class="link small" data-act="swap">Swap song</button> <button class="link small" data-act="manual">Use a DJ instead</button></div>`+foot();
@@ -368,7 +370,7 @@ async add(){const d=S.draft,f=document.getElementById('file').files[0],name=d.na
 edit(id){S.edit=id;S.msg='';S.draft={name:S.players.find(p=>p.id===id).name,url:'',text:''};draw();document.getElementById('form').scrollIntoView()},
 cancel(){S.edit=null;S.msg='';S.draft={name:'',url:'',text:''};draw()},
 remove(id){S.players=S.players.filter(p=>p.id!==id);if(S.edit===id)A.cancel();else draw()},
-target(n){S.target=+n;draw()},
+target(n){S.target=+n;draw()},mode(m){S.mode=m;draw()},
 sample(){S.players=Object.entries(SAMPLE).map(([name,t])=>({id:uid(),name,songs:parse(t).songs,tl:[]}));S.target=5;S.msg='';draw(true)},
 signin(){const c=document.getElementById('cid');if(c){const v=c.value.trim();if(!/^[0-9a-f]{32}$/i.test(v)){S.msg='That Client ID doesn’t look right. It’s 32 letters and numbers.';draw();document.getElementById('form').scrollIntoView();return}T.cid=v;keep()}S.msg='';save();signIn()},
 signout(){T={cid:T.cid};keep();draw()},forget(){T={};keep();draw()},
@@ -398,7 +400,7 @@ app.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g)retur
   const n=e.target.closest('[data-near]');if(n){const q=n.getBoundingClientRect();(G?GA:A).gap(+n.dataset.near+(e.clientY>q.top+q.height/2?1:0))}});
 app.addEventListener('input',e=>{const g={gname:'name',gurl:'url'}[e.target.id];if(g){G[g]=e.target.value;return gsave()}
   if(e.target.id in S.draft){S.draft[e.target.id]=e.target.value;save()}});
-(async()=>{let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s&&V[s.screen]){S={...fresh(),...s};S.draft={...fresh().draft,...s.draft};S.busy={};S.opening=false}
+(async()=>{let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s&&V[s.screen]){S={...fresh(),...s};S.draft={...fresh().draft,...s.draft};S.busy={};S.opening=false;if(S.room)S.mode='many'}
 const code=location.hash.slice(1);addEventListener('hashchange',()=>location.reload());
 if(/^[ab][\w-]{20,}$/.test(code)&&code!==S.room)return startGuest(code);
 await finishSignIn();draw();if(S.room)openRoom(S.room).then(()=>draw(),()=>{})})();
