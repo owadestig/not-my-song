@@ -33,7 +33,7 @@ summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-le
 .disc{display:grid;place-items:center;width:min(76vw,310px);aspect-ratio:1;border-radius:50%;margin:24px auto;text-decoration:none;background:radial-gradient(circle,var(--bg) 0 3%,var(--me,var(--red)) 3.5% 34%,transparent 34.5%),repeating-radial-gradient(circle,#231136 0 5px,#352049 6px 7px);box-shadow:0 10px 0 #23113633}
 .disc,.box .disc{border:0;padding:0}.disc span{color:#fff;font-weight:800;font-size:17px;line-height:1.1;text-align:center;width:96px;padding-top:54px}
 .c{display:flex;align-items:center;gap:14px;border-radius:16px;padding:12px 16px;min-height:72px}.c .yr{font-size:28px;flex:none}.c b,.c small{display:block;overflow-wrap:anywhere;line-height:1.25}.c small{font-size:15px}
-.myst{background:var(--ink);color:#fff;animation:pop .22s}.bad{background:var(--red);color:#fff;animation:drop .5s}.good{outline:4px solid #178a4c;outline-offset:-4px;animation:pop .3s}
+.myst{background:var(--me,var(--ink));color:#fff;justify-content:center;font-size:19px;animation:pop .22s}.bad{background:var(--red);color:#fff;animation:drop .5s}.good{outline:4px solid #178a4c;outline-offset:-4px;animation:pop .3s}
 @keyframes pop{from{transform:scale(.9)}}@keyframes drop{from{transform:translateY(-14px) rotate(-2deg)}}
 .gap{display:block;width:100%;min-height:54px;padding:8px;margin:7px 0;background:#fff6;border:2px dashed var(--ink);font-size:16px}[data-near]{cursor:pointer}.slot{margin:7px 0}
 .bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:3px solid var(--ink);padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}.bar>div{max-width:524px;margin:auto;text-align:center;font-weight:800}
@@ -57,7 +57,7 @@ body{transition:background .25s}body[data-v="1"]{--bg:#35c46f;--deep:#23a558}bod
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
-const VERSION='10',UPDATED='30 Dec 2026, 12:07'; /* raise the number with every commit */
+const VERSION='11',UPDATED='30 Dec 2026, 12:11'; /* raise the number with every commit */
 const MAXP=6,COLORS={blue:'#2563eb',pink:'#d6307c',teal:'#0b7f77',purple:'#7c3aed',orange:'#c2410c',brown:'#6f4320'};
 const KEY='not-my-song-1',app=document.getElementById('app');
 const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',text:'',c:''},msg:'',manual:false,turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0});
@@ -292,7 +292,7 @@ const card=(k,cls)=>face(S.deck[k],cls);
 const owners=c=>S.players.filter(p=>c.o.includes(p.id)).map(p=>p.name).join(' and ');
 const okYear=y=>y>=1900&&y<=new Date().getFullYear()+1;
 const gaps=(t,at,d)=>{let h='';for(let i=0;i<=t.length;i++){const a=t[i-1]?.y,b=t[i]?.y;
-  h+=at===i?'<div class="c myst slot"><span class="yr">?</span><b>Mystery song</b></div>':`<button class="gap" ${d}="gap" data-id="${i}">${!a?'Before '+b:!b?'After '+a:a===b?'Also '+a:`Between ${a} and ${b}`}</button>`;
+  h+=at===i?'<div class="c myst slot"><b>Your guess here</b></div>':`<button class="gap" ${d}="gap" data-id="${i}">${!a?'Before '+b:!b?'After '+a:a===b?'Also '+a:`Between ${a} and ${b}`}</button>`;
   if(t[i])h+=`<div data-near="${i}">${face(t[i])}</div>`}return h};
 const wrongYear=(y,d)=>`<details><summary class="small">Year looks wrong?</summary><p class="small">Remasters and greatest-hits albums often carry a later year. Fix it and the guess is judged again.</p><div class="row"><input class="grow" id="year" inputmode="numeric" maxlength="4" aria-label="Correct year" value="${y}"><button ${d}="fix">Fix year</button></div></details>`;
 const winners=(ps,target)=>{const r=[...ps].sort((a,b)=>b.tl.length-a.tl.length),top=r.filter(p=>p.tl.length===r[0].tl.length);
@@ -307,7 +307,7 @@ const swatches=(ps,mine,sel,d)=>{const taken=c=>ps.some(p=>p!==mine&&p.c===c);
 /* the big right-or-wrong moment */
 const verdict=(ok,title,s,line,key)=>`<section class="verdict" data-ok="${ok?1:0}" data-key="${key}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="${ok?'#fff':'#231136'}"/><path d="${ok?'M27 52l16 17 31-36':'M33 33l34 34M67 33L33 67'}" fill="none" stroke="${ok?'#128a45':'#fff'}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <h2 role="status">${title}</h2><div class="big"><span class="yr">${esc(s.y)}</span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></div><p>${line}${s.u?` <a href="https://open.spotify.com/track/${esc(s.u)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</p></section>`;
-let seenVerdict='';function mood(){const v=app.querySelector('.verdict');document.body.dataset.v=v?v.dataset.ok:'';if(!v)return;
+let seenVerdict='';function mood(){const v=app.querySelector('.verdict');document.body.dataset.v=v?v.dataset.ok:'';if(!v)return document.querySelector('.conf')?.remove();
   const k=v.dataset.key+v.dataset.ok;if(k===seenVerdict)return;seenVerdict=k;
   try{navigator.vibrate?.(v.dataset.ok==='1'?[60,50,60,50,160]:300)}catch{}
   if(v.dataset.ok==='1'){const e=document.createElement('div');e.className='conf';e.setAttribute('aria-hidden','true');const c=[...Object.values(COLORS),'#ffc82e','#fff'];

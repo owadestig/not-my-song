@@ -99,3 +99,4 @@ All 30 December 2026.
 - **8:** player colours, six-player limit, clear right or wrong screen, songs without IDs play in the background, "In the game" playback setting.
 - **9:** these notes, and the tests moved into the repository.
 - **10:** clear "No sound?" button to start a song again, a tappable record, and a way back in DJ mode.
+- **11:** the chosen spot shows a card in the player's colour saying "Your guess here"; confetti stops when the next turn starts.
