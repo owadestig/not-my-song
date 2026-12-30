@@ -57,6 +57,9 @@ try:
     if n==5:h.reload();h.wait_for_timeout(1500)
     k=len(plays);g.tap(f'[{a}=play]');g.wait_for_selector(f'[{a}=gap]');g.wait_for_timeout(250);assert len(plays)==k+1 and cur['u'] in plays[-1]
     assert cur['t'] not in g.inner_text('#app')
+    if remote and 'replay' not in done:
+      done.add('replay');k=len(plays);g.tap('.replay [data-g=again]:not(.mini)');g.wait_for_timeout(500);assert len(plays)==k+1
+      h.tap('[data-act=manual]');g.wait_for_selector('text=host is starting');h.tap('[data-act=playing]');g.tap('.replay [data-g=back]:not(.mini)');h.wait_for_selector('a.disc');h.tap('[data-act=auto]');g.tap('[data-g=play]');g.wait_for_selector('[data-g=gap]');print('friend replay ok')
     ys=[s['deck'][x]['y'] for x in me['tl']];i=sum(y<=cur['y'] for y in ys)
     if random.random()<.3:i=0
     if remote and not shots and len(ys)>=2:
