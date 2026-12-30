@@ -17,7 +17,7 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 3. The player whose turn it is can place the song while it is playing. Never wait for Spotify's reply before opening the timeline.
 4. Two to six players. Six preset colours, each used once: blue, pink, teal, purple, orange, brown. Green and red mean right and wrong, so they are not player colours.
 5. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right.
-6. If a song never started, there is always a clear way back while placing it: start it again, or in DJ mode go back to the record. This never costs the turn.
+6. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play, swap and DJ. This never costs the turn or the chosen spot. No extra buttons for this on the timeline.
 7. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. Instructions live in "How to play" before the game, not on the turn screen.
 8. The start page shows the version number, so the owner can see when GitHub has redeployed.
 
@@ -102,3 +102,4 @@ All 30 December 2026.
 - **10:** clear "No sound?" button to start a song again, a tappable record, and a way back in DJ mode.
 - **11:** the chosen spot shows a card in the player's colour saying "Your guess here"; confetti stops when the next turn starts.
 - **12:** compact scores that fit six players, and instructions moved to "How to play" on the start and join pages.
+- **13:** tapping the record while placing grows it back into the full record page, replacing the buttons under it.
