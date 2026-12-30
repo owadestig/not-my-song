@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Not my song</title>
-<meta name="claude:search" content="A pass-the-phone music party game. The host signs in to Spotify, each player adds a playlist link, then guesses where other people's songs belong on a timeline by year; nobody is dealt a song from their own playlist. Bright yellow page with coloured song cards in a vertical stack and a big red record as the play button. Also called a music timeline game, a song year guessing game or a Hitster-style game.">
+<meta name="claude:search" content="A pass-the-phone music party game. One main phone signs in to Spotify and plays the music; friends join by scanning a code, each player adds a playlist link and sees their own timeline on their own phone, then guesses where other people's songs belong on a timeline by year; nobody is dealt a song from their own playlist. Bright yellow page with coloured song cards in a vertical stack and a big red record as the play button. Also called a music timeline game, a song year guessing game or a Hitster-style game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <style>
@@ -37,12 +37,15 @@ summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-le
 @keyframes pop{from{transform:scale(.9)}}@keyframes drop{from{transform:translateY(-14px) rotate(-2deg)}}
 .gap{display:block;width:100%;min-height:54px;padding:8px;margin:7px 0;background:#fff6;border:2px dashed var(--ink);font-size:16px}[data-near]{cursor:pointer}.slot{margin:7px 0}
 .bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:3px solid var(--ink);padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}.bar>div{max-width:524px;margin:auto;text-align:center;font-weight:800}
+.mini{width:104px;height:104px;border-radius:50%;margin:10px auto;background:radial-gradient(circle,var(--bg) 0 6%,var(--red) 7% 34%,transparent 35%),conic-gradient(#fff0 0 8%,#fff5 12%,#fff0 17% 58%,#fff5 62%,#fff0 67%),repeating-radial-gradient(circle,#231136 0 3px,#352049 4px 5px);animation:spin 1.8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.qr{background:#fff;border-radius:16px;max-width:250px;margin:12px auto;overflow:hidden}.qr svg{display:block;width:100%;height:auto}
 </style></head><body>
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
 const KEY='not-my-song-1',app=document.getElementById('app');
-const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',text:''},msg:'',manual:false,turn:0,cur:null,gap:null,deck:{},used:[],asked:null});
+const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',text:''},msg:'',manual:false,turn:0,cur:null,gap:null,deck:{},used:[],asked:null,room:'',acks:{},errs:{},busy:{},n:0});
 let S=fresh();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
@@ -98,6 +101,113 @@ async function playSong(u){const go=d=>api('/me/player/play'+(d?'?device_id='+en
   if(x.status===403)throw fail('Spotify wouldn’t play that. It needs a Premium account, or this song isn’t available. Swap it or use a DJ.');
   if(!x.ok)throw fail('Spotify couldn’t start the song. Try again.')}
 
+/* ---- playing on several phones ----
+   The main phone owns the game. It sends everyone an encrypted picture of the game through a free public relay;
+   the other phones send back what they tapped. The key lives only in the invite link, so the relay can't read anything. */
+const RELAYS={a:'wss://broker.emqx.io:8084/mqtt',b:'wss://broker.hivemq.com:8884/mqtt'};
+const enc=new TextEncoder,dec=new TextDecoder;
+const lib=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`)?.done)return ok();const e=document.createElement('script');e.src=src;e.onload=()=>{e.done=true;ok()};e.onerror=()=>{e.remove();no(fail('Couldn’t load the game. Check your connection.'))};document.head.append(e)});
+async function connect(secret,topics,onMsg,onUp){await lib('mqtt.min.js');
+  const h=async p=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(p+secret)));
+  const base='nms1/'+[...(await h('topic'))].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')+'/',key=await crypto.subtle.importKey('raw',await h('key'),'AES-GCM',false,['encrypt','decrypt']);
+  const c=mqtt.connect(RELAYS[secret[0]],{clientId:'nms'+rand(9),reconnectPeriod:2000,connectTimeout:8000,keepalive:20});
+  let out=Promise.resolve(),inn=Promise.resolve();
+  c.on('connect',()=>c.subscribe(topics.map(t=>base+t),{qos:1},()=>onUp(true)));c.on('close',()=>onUp(false));c.on('error',()=>{});
+  c.on('message',(t,p)=>{inn=inn.then(async()=>{if(!p.length)return;const b=Uint8Array.from(atob(dec.decode(p)),x=>x.charCodeAt(0));
+    onMsg(JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12)))))}).catch(()=>{})});
+  return{send(t,o,retain=false){out=out.then(async()=>{const iv=crypto.getRandomValues(new Uint8Array(12)),d=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(o))));
+      if(c.connected)c.publish(base+t,btoa(String.fromCharCode(...iv,...d)),{qos:1,retain})}).catch(()=>{});return out},
+    wipe:t=>c.publish(base+t,'',{qos:1,retain:true}),end:()=>c.end(),poke:()=>{if(!c.connected)c.reconnect()}}}
+
+/* main phone */
+let net=null,up=false,qr='';
+const local=p=>!p.cid,auto=()=>!!(signedIn()&&S.deck[S.cur]?.u&&!S.manual),invite=()=>HERE+'#'+S.room;
+const pub=k=>{const s=S.deck[k];return{t:s.t,a:s.a,y:s.y}};
+function picture(){const on=S.screen!=='setup',v={at:S.at=Math.max(Date.now(),(S.at||0)+1),screen:S.screen,target:S.target,acks:S.acks,errs:S.errs,busy:S.busy,n:S.n,
+  players:S.players.map(p=>({id:p.id,cid:p.cid||null,name:p.name,songs:p.songs.length,tl:on?p.tl.map(pub):[]}))};
+  if(on&&S.cur){v.turn=me().id;v.auto=auto();v.msg=S.msg}
+  if(S.screen==='reveal'){const c=S.deck[S.cur];v.gap=S.gap;v.ok=right();v.card={...pub(S.cur),u:c.u};v.from=owners(c)}
+  return v}
+let pushing=0;const push=()=>{if(net&&!pushing)pushing=setTimeout(()=>{pushing=0;net?.send('state',picture(),true)},40)};
+async function openRoom(secret){await lib('qrcode.js');
+  net=await connect(secret,['tap'],onTap,u=>{if(u===up)return;up=u;draw()});
+  const q=qrcode(0,'M');q.addData(HERE+'#'+secret);q.make();qr=q.createSvgTag({cellSize:4,margin:4,scalable:true});stayAwake()}
+setInterval(()=>{if(up)push()},12000);
+async function onTap(m){if(!m||typeof m.cid!=='string'||!(m.id>(S.acks[m.cid]||0)))return push();
+  S.acks[m.cid]=m.id;const p=S.players.find(p=>p.cid===m.cid);
+  if(m.act==='join')return join(m,p);
+  if(m.act==='leave'){if(p&&S.screen==='setup')S.players=S.players.filter(x=>x!==p);return draw()}
+  if(!p||S.screen==='setup'||S.screen==='win'||me()!==p||m.n!==S.n)return draw();
+  const pre=S.screen==='dj'||S.screen==='place';
+  if(m.act==='play'&&S.screen==='dj'&&auto())A.play();
+  else if(m.act==='again'&&S.screen==='place'&&auto())A.again();
+  else if(m.act==='swap'&&pre)A.swap();
+  else if(m.act==='lock'&&pre&&Number.isInteger(m.gap)&&m.gap>=0&&m.gap<=p.tl.length){S.gap=m.gap;A.lock()}
+  else if(m.act==='fix'&&S.screen==='reveal')fixYear(+m.y);
+  else if(m.act==='next'&&S.screen==='reveal')A.next();
+  else draw()}
+async function join(m,old){const name=String(m.name||'').trim().slice(0,20),id=(/playlist[/:]([A-Za-z0-9]{22})/.exec(m.url)||[])[1],bad=e=>{delete S.busy[m.cid];S.errs[m.cid]=e;draw()};
+  delete S.errs[m.cid];
+  if(S.screen!=='setup')return bad('A game is already running. Join when it’s finished.');
+  if(!name)return bad('Add your name first.');
+  if(S.players.some(p=>p.cid!==m.cid&&p.name.toLowerCase()===name.toLowerCase()))return bad('Someone already has that name.');
+  if(!id)return bad('That doesn’t look like a playlist link. It should start with open.spotify.com/playlist.');
+  S.busy[m.cid]=1;draw();
+  try{const{songs}=await loadPlaylist(id,()=>{});
+    if(S.screen!=='setup')return bad('The game started without you. Join when it’s finished.');
+    delete S.busy[m.cid];old=S.players.find(p=>p.cid===m.cid);
+    if(old){old.name=name;old.songs=songs}else S.players.push({id:uid(),cid:m.cid,name,songs,tl:[]});draw()}
+  catch(e){bad(signedIn()?(e.nice?e.message:'The main phone couldn’t reach Spotify. Try again.'):'The main phone needs to sign in to Spotify first.')}}
+let lock;async function stayAwake(){try{if((S.room||G)&&document.visibilityState==='visible')lock=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){stayAwake();(net||G?.net)?.poke()}});
+
+/* a friend's phone */
+let G=null;const GKEY=KEY+'-guest';
+const gsave=()=>{try{localStorage.setItem(GKEY,JSON.stringify({room:G.room,cid:G.cid,name:G.name,url:G.url,q:G.q}))}catch{}};
+async function startGuest(room){let o={};try{o=JSON.parse(localStorage.getItem(GKEY))||{}}catch{}
+  G={room,cid:o.cid||rand(9),name:o.name||'',url:o.url||'',q:o.room===room&&o.q||[],v:null,gap:null,up:false,seen:0,edit:false,err:''};gsave();gdraw();
+  try{G.net=await connect(room,['state'],v=>{if(v.closed){G.closed=true;return gdraw()}
+    if(G.v&&v.at<G.v.at)return;const late=stale(),was=JSON.stringify({...G.v,at:0,acks:0}),qn=G.q.length,turn=G.v&&G.v.n;G.v=v;G.closed=false;G.seen=Date.now();
+    if(turn!==v.n)G.gap=null;G.q=G.q.filter(m=>m.id>(v.acks[G.cid]||0));gsave();if(G.q.length&&G.q.length<qn)flush();
+    if(late||qn!==G.q.length||was!==JSON.stringify({...v,at:0,acks:0}))gdraw()},u=>{G.up=u;if(u)flush();gdraw()})}
+  catch(e){G.err=e.message;gdraw()}
+  setInterval(()=>{flush();if(stale()!==G.wasStale)gdraw()},3000);stayAwake()}
+const stale=()=>!!G.v&&Date.now()-G.seen>40000;
+const flush=()=>{if(G.up&&G.q[0])G.net.send('tap',G.q[0])};
+function tell(act,more={}){G.q.push({cid:G.cid,id:Math.max(Date.now(),(G.last||0)+1),n:G.v?.n,act,...more});G.last=G.q.at(-1).id;gsave();if(G.q.length===1)flush();gdraw(true)}
+const waiting=a=>G.q.some(m=>m.act===a);
+const spin='<div class="mini" role="img" aria-label="Song playing"></div>';
+const stack=(tl,t='Your timeline')=>`<h2 style="margin-top:22px">${t}</h2>${tl.map(s=>`<div class="slot">${face(s)}</div>`).join('')}`;
+function gview(){const v=G.v;
+  if(G.closed)return'<h1>That’s a wrap</h1><p>The host closed this game. Ask them for a new link to play again.</p>';
+  if(!v)return`<h1>Not my song</h1><p>${G.err?esc(G.err):'Finding the game… Keep it open on the main phone.'}</p>`;
+  const mine=v.players.find(p=>p.cid===G.cid),cur=v.players.find(p=>p.id===v.turn);
+  const bar=v.screen==='setup'?'':`<div class="score">${v.players.map(p=>`<span class="${p===cur?'on':''}">${esc(p.name)} ${p.tl.length}/${v.target}</span>`).join('')}</div>`;
+  const err=t=>t?`<p class="err" role="alert">${esc(t)}</p>`:'',away=(!G.up||stale())?'<p class="err" role="status">Reconnecting. Make sure the game is open on the main phone.</p>':'';
+  const busy=waiting('join')||v.busy[G.cid];
+  if(v.screen==='setup'){const list=`<div class="box"><h2>Who’s in</h2>${v.players.length?v.players.map(p=>`<div class="pl"><b class="grow">${esc(p.name)}</b><span class="small">${p.songs} songs</span></div>`).join(''):'<p>Nobody yet. Be the first.</p>'}</div>`;
+    if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. You’ll never be dealt your own. Waiting for the host to start.</p>${list}<button data-g="edit" style="width:100%">Change name or playlist</button>`;
+    return`${away}<h1>Join the game</h1><p>Add your playlist. Your friends will have to guess your songs.</p><div class="box">${err(!busy&&v.errs[G.cid])}
+    <label for="gname">Your name</label><input id="gname" maxlength="20" autocomplete="off" value="${esc(G.name)}"><label for="gurl">Spotify playlist link</label><input id="gurl" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(G.url)}">
+    <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${list}`}
+  if(!mine&&v.screen!=='win')return bar+away+'<h1>Game on</h1><p>This round started without you. Keep this page open and you can join the next one.</p>';
+  if(v.screen==='win')return winners(v.players,v.target)+'<p>The host can start another round.</p>';
+  const my=cur===mine;
+  if(v.screen==='reveal'){const t=[...cur.tl];let h=bar+away+`<h2 role="status">${my?(v.ok?'Got it!':'Not quite'):`${esc(cur.name)} ${v.ok?'got it':'missed it'}`}</h2><p>${esc(v.card.t)} is from ${v.card.y}. From ${esc(v.from)}’s playlist. ${v.card.u?`<a href="https://open.spotify.com/track/${esc(v.card.u)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</p>`;
+    if(!my)return h+face(v.card,v.ok?'good':'bad')+stack(mine.tl);
+    for(let i=0;i<=t.length;i++){if(v.gap===i)h+=`<div class="slot" id="new">${face(v.card,v.ok?'good':'bad')}</div>`;if(t[i])h+=`<div class="slot">${face(t[i])}</div>`}
+    return h+wrongYear(v.card.y,'data-g')+`<div class="bar"><div><button class="main" data-g="next" ${waiting('next')?'disabled':''}>${v.ok&&t.length+1>=v.target?'See who won':'Next turn'}</button></div></div>`}
+  if(!my)return bar+away+`<h2>${esc(cur.name)} is up</h2><p>${v.screen==='place'?'They’re choosing where it goes. Know it? Keep a straight face.':'They’re about to play the song.'}</p>${v.screen==='place'?spin:''}`+stack(mine.tl);
+  if(v.screen==='dj'&&!waiting('play')){if(!v.auto)return bar+away+'<h2>You’re up</h2><p>The host is starting this song on the main phone. Your timeline opens when it’s playing.</p>'+stack(mine.tl);
+    return bar+away+`<h2>${esc(mine.name)}, you’re up</h2><p>Tap the record. The song plays from the main phone.</p>${err(v.msg)}<button class="disc" data-g="play" aria-label="Play the mystery song"><span>Play</span></button><div style="text-align:center"><button class="link small" data-g="swap">Swap song</button></div>`+stack(mine.tl)}
+  if(waiting('lock'))return bar+away+'<h2>Locked in…</h2>'+spin;
+  return bar+away+`<h2>${esc(mine.name)}, where does it go?</h2><p>Is the song you’re hearing older or newer than your cards? Tap where it goes, then lock it in.</p>${spin}${v.auto?'<div style="text-align:center"><button class="link small" data-g="again">Play it again</button> <button class="link small" data-g="swap">Swap song</button></div>':''}${err(v.msg)}`
+    +gaps(mine.tl,G.gap,'data-g')+`<div class="bar"><div>${G.gap===null?'Tap where the song goes':'<button class="main" data-g="lock">Lock it in</button>'}</div></div>`}
+let gscreen='';function gdraw(){G.wasStale=stale();const k=G.v?G.v.screen+G.v.n+waiting('play'):'';paint(gview());if(k!==gscreen){gscreen=k;scrollTo(0,0);document.getElementById('new')?.scrollIntoView({block:'center'})}}
+const GA={join(){G.edit=false;if(!G.name.trim()||!G.url.trim()){G.v.errs[G.cid]=G.name.trim()?'Paste your playlist link.':'Add your name first.';return gdraw()}tell('join',{name:G.name,url:G.url})},
+  edit(){G.edit=true;gdraw()},play(){tell('play')},again(){tell('again')},swap(){G.gap=null;tell('swap')},gap(i){G.gap=+i;gdraw()},
+  lock(){if(G.gap!==null)tell('lock',{gap:G.gap})},next(){tell('next')},fix(){const y=+document.getElementById('year').value;if(okYear(y))tell('fix',{y})}};
+
 /* ---- reading playlists ---- */
 function csv(text,d){const rows=[];let r=[],f='',q=false;
   for(let i=0;i<text.length;i++){const c=text[i];
@@ -134,26 +244,48 @@ function problem(){if(S.players.length<2)return'Add at least two players to star
   const p=S.players.find(p=>others(D,p.id).length<S.target);return p?`Not enough songs for ${p.name}: a game to ${S.target} needs at least ${S.target} songs from the others.`:''}
 function begin(){S.deck=buildDeck();S.used=[];S.players.forEach(p=>p.tl=[]);
   S.players.forEach(p=>{const k=deal(p);if(k)p.tl.push(k)});S.turn=-1;advance()}
-function advance(){const n=S.players.length;S.gap=null;S.cur=null;
+function advance(){S.n++;const n=S.players.length;S.gap=null;S.cur=null;
   for(let i=1;i<=n;i++){const t=(S.turn+i+n)%n,k=S.players[t].tl.length?deal(S.players[t]):null;if(k){S.turn=t;S.cur=k;S.screen='dj';return}}
   S.screen='win'}
 
 /* ---- screens ---- */
-const card=(k,cls='',extra='')=>{const s=S.deck[k];return`<div class="c ${cls}" ${cls==='bad'?'':`style="background:${hue(s.y)}"`}><span class="yr">${s.y}</span><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small>${extra}</span></div>`};
+const face=(s,cls='')=>`<div class="c ${cls}" ${cls==='bad'?'':`style="background:${hue(+s.y)}"`}><span class="yr">${esc(s.y)}</span><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></div>`;
+const card=(k,cls)=>face(S.deck[k],cls);
+const owners=c=>S.players.filter(p=>c.o.includes(p.id)).map(p=>p.name).join(' and ');
+const okYear=y=>y>=1900&&y<=new Date().getFullYear()+1;
+const gaps=(t,at,d)=>{let h='';for(let i=0;i<=t.length;i++){const a=t[i-1]?.y,b=t[i]?.y;
+  h+=at===i?'<div class="c myst slot"><span class="yr">?</span><b>Mystery song</b></div>':`<button class="gap" ${d}="gap" data-id="${i}">${!a?'Before '+b:!b?'After '+a:a===b?'Also '+a:`Between ${a} and ${b}`}</button>`;
+  if(t[i])h+=`<div data-near="${i}">${face(t[i])}</div>`}return h};
+const wrongYear=(y,d)=>`<details><summary class="small">Year looks wrong?</summary><p class="small">Remasters and greatest-hits albums often carry a later year. Fix it and the guess is judged again.</p><div class="row"><input class="grow" id="year" inputmode="numeric" maxlength="4" aria-label="Correct year" value="${y}"><button ${d}="fix">Fix year</button></div></details>`;
+const winners=(ps,target)=>{const r=[...ps].sort((a,b)=>b.tl.length-a.tl.length),top=r.filter(p=>p.tl.length===r[0].tl.length);
+  return`<h1>${esc(top.map(p=>p.name).join(' and '))} ${top.length>1?'tie':'wins'}!</h1>${r[0].tl.length<target?'<p>You ran out of songs, so the longest timeline takes it.</p>':''}
+  <div class="box">${r.map(p=>`<div class="pl"><b class="grow">${esc(p.name)}</b><span class="yr" style="font-size:24px">${p.tl.length}</span></div>`).join('')}</div>
+  <h2>The winning timeline</h2>${top[0].tl.map(s=>`<div class="slot">${face(s)}</div>`).join('')}`};
+/* redraw without closing the keyboard, an open section or a chosen file */
+function paint(html){const f=document.activeElement,id=f&&app.contains(f)&&f.id,sel=id&&f.selectionStart,open=[...app.querySelectorAll('details[open]>summary')].map(x=>x.textContent),file=document.getElementById('file');
+  app.innerHTML=html;app.querySelectorAll('summary').forEach(x=>{if(open.includes(x.textContent))x.parentNode.open=true});
+  if(file?.files.length)document.getElementById('file')?.replaceWith(file);
+  const n=id&&document.getElementById(id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(sel,sel)}catch{}}}
 const score=()=>`<div class="score">${S.players.map((p,i)=>`<span class="${i===S.turn?'on':''}">${esc(p.name)} ${p.tl.length}/${S.target}</span>`).join('')}</div>`;
 const foot=()=>`<div class="row" style="justify-content:center;margin-top:14px">${S.asked==='quit'?'<b>End this game?</b><button data-act="quit">End it</button><button data-act="noquit">Keep playing</button>':'<button class="link small" data-act="askquit">End game</button>'}</div>`;
 const spot=()=>signedIn()?`<div class="pl" style="border:0"><b class="grow">Signed in to Spotify</b><button class="link small" data-act="signout">Sign out</button></div>`
   :`<div class="box"><h2>Sign in to Spotify</h2><p>Only the host does this, once. It lets the game read playlist links and play songs.</p>
   ${cid()?'':`<label for="cid">Client ID</label><input id="cid" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="small">From your app on the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a>. Give that app this exact redirect address:</p><p class="small" style="overflow-wrap:anywhere"><b>${esc(HERE)}</b></p><button data-act="copy">Copy address</button><p></p>`}
   <button class="main" data-act="signin">Sign in to Spotify</button>${!CLIENT_ID&&T.cid?'<button class="link small" data-act="forget">Use a different Client ID</button>':''}</div>`;
+const invites=()=>`<div class="box"><h2>Everyone on their own phone</h2>`+(!S.room?`<p>This becomes the main phone: connect it to your speaker. Friends scan a code and get their own timeline.</p><button class="main" data-act="invite" ${signedIn()&&!S.opening?'':'disabled'}>${S.opening?'Opening…':'Invite friends'}</button>${signedIn()?'':'<p class="small">Sign in to Spotify first.</p>'}`
+  :`<p>Friends scan this or open the link. This is the main phone, so keep the game open here and connect it to your speaker.</p><div class="qr">${qr}</div><p class="small" role="status">${up?'Ready for people to join.':'Connecting…'}${Object.keys(S.busy).length?' Loading a playlist…':''}</p><div class="row"><button class="grow" data-act="copylink">Copy link</button><button class="link small" data-act="closeroom">Close room</button></div>`)+'</div>';
+const mineHere=()=>S.players.filter(local).map(p=>stack(p.tl.map(k=>S.deck[k]),esc(p.name)+'’s timeline')).join('');
+const watch=()=>score()+`<h2>${esc(me().name)} is up</h2><p>${S.screen==='place'?'They’re choosing on their own phone.':'Waiting for them to tap the record on their phone.'} Keep this page open so the music keeps coming.</p>${up?'':'<p class="err" role="status">Reconnecting to the other phones…</p>'}
+  ${S.screen==='place'?spin:''}${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}
+  <div style="text-align:center">${S.screen==='place'&&auto()?'<button class="link small" data-act="again">Play it again</button> ':''}${auto()?'<button class="link small" data-act="manual">Start songs by hand</button> ':''}<button class="link small" data-act="skip">Skip their turn</button></div>`+mineHere()+foot();
 const V={
 setup(){const why=problem(),d=S.draft,ed=S.edit!==null;
   return`<h1>Not my song</h1><p>Place your friends’ songs in the right year. You’ll never be dealt one from your own playlist.</p>
   <div class="pic" aria-hidden="true"><div style="top:16px;background:#f4e8c8"><span class="yr">1976</span></div><div class="q" style="top:78px"><span class="yr">?</span>Goes about here</div><div style="top:142px;background:#7fd6d0"><span class="yr">1995</span></div></div>
-  ${S.players.length?`<div class="box"><h2>Players</h2>${S.players.map(p=>`<div class="pl"><span class="grow"><b>${esc(p.name)}</b><br><span class="small">${p.songs.length} songs</span></span><button data-act="edit" data-id="${p.id}">Edit</button><button data-act="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')}
+  ${S.players.length?`<div class="box"><h2>Players</h2>${S.players.map(p=>`<div class="pl"><span class="grow"><b>${esc(p.name)}</b><br><span class="small">${p.songs.length} songs${local(p)?'':', own phone'}</span></span>${local(p)?`<button data-act="edit" data-id="${p.id}">Edit</button>`:''}<button data-act="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')}
   <label id="tl">Cards needed to win</label><div class="seg" role="group" aria-labelledby="tl">${[5,7,10].map(n=>`<button data-act="target" data-id="${n}" aria-pressed="${S.target===n}">${n}</button>`).join('')}</div>
   <p class="small">${why?esc(why):'Everyone starts with one card face up.'}</p><button class="main" data-act="begin" ${why?'disabled':''}>Start game</button></div>`:''}
-  ${spot()}<div class="box" id="form"><h2>${ed?'Edit player':'Add a player'}</h2>
+  ${spot()}${invites()}<div class="box" id="form"><h2>${ed?'Edit player':S.room?'Playing on this phone too?':'Add a player on this phone'}</h2>
   ${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}
   <label for="name">Name</label><input id="name" maxlength="20" autocomplete="off" value="${esc(d.name)}">
   <label for="url">Spotify playlist link</label><input id="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(d.url)}">
@@ -162,32 +294,28 @@ setup(){const why=problem(),d=S.draft,ed=S.edit!==null;
   <label for="text">Or paste songs, one per line</label><textarea id="text" rows="4" placeholder="Dancing Queen - ABBA - 1976">${esc(d.text)}</textarea></details>
   <button class="main" data-act="add" id="addbtn">${ed?'Save player':'Add player'}</button>${ed?'<button class="link" data-act="cancel">Cancel</button>':''}</div>
   ${S.players.length?'':'<button style="width:100%" data-act="sample">Try it with sample playlists</button>'}`},
-dj(){const s=S.deck[S.cur];if(signedIn()&&s.u&&!S.manual)return score()+`<h2>${esc(me().name)}, you’re up</h2><p>Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!</p>
+dj(){const s=S.deck[S.cur];if(!local(me())&&auto())return watch();if(auto())return score()+`<h2>${esc(me().name)}, you’re up</h2><p>Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!</p>
   ${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}
   <button class="disc" data-act="play" aria-label="Play the mystery song"><span>Play</span></button>
   <div style="text-align:center"><button class="link small" data-act="swap">Swap song</button> <button class="link small" data-act="manual">Use a DJ instead</button></div>`+foot();
   const u=s.u?'https://open.spotify.com/track/'+s.u:'https://open.spotify.com/search/'+encodeURIComponent(s.t+' '+s.a);
-  return score()+`<h2>${esc(dj().name)} is the DJ</h2><p>Hand them the phone. ${esc(me().name)}, look away: Spotify shows the title.</p>
+  return score()+`${local(me())?`<h2>${esc(dj().name)} is the DJ</h2><p>Hand them the phone. ${esc(me().name)}, look away: Spotify shows the title.</p>`:`<h2>Start ${esc(me().name)}’s song</h2><p>Don’t say the title out loud: Spotify shows it.</p>`}
   <a class="disc" href="${esc(u)}" target="_blank" rel="noopener"><span>Play in Spotify</span></a>
   <p style="text-align:center">Press play, then come back here.</p>
-  <button class="main" data-act="playing">It’s playing. Pass to ${esc(me().name)}</button>
+  <button class="main" data-act="playing">It’s playing. ${local(me())?'Pass to '+esc(me().name):'Open '+esc(me().name)+'’s timeline'}</button>
   <div style="text-align:center"><button class="link small" data-act="swap">Song won’t play? Swap it</button>${signedIn()?' <button class="link small" data-act="auto">Let the game play songs</button>':''}</div>`+foot()},
-place(){const t=me().tl;let h=score()+`<h2>${esc(me().name)}, where does it go?</h2><p>Is the song you’re hearing older or newer than your cards? Tap where it goes, then lock it in.</p>${signedIn()&&!S.manual&&S.deck[S.cur].u?'<button data-act="again" style="width:100%;margin-bottom:8px">Play it again</button>':''}${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p><div style="text-align:center"><button class="link small" data-act="swap">Swap song</button> <button class="link small" data-act="manual">Use a DJ instead</button></div>`:''}`;
-  for(let i=0;i<=t.length;i++){const a=t[i-1]&&yr(t[i-1]),b=t[i]&&yr(t[i]);
-    h+=S.gap===i?'<div class="c myst slot"><span class="yr">?</span><b>Mystery song</b></div>':`<button class="gap" data-act="gap" data-id="${i}">${!a?'Before '+b:!b?'After '+a:a===b?'Also '+a:`Between ${a} and ${b}`}</button>`;
-    if(t[i])h+=`<div data-near="${i}">${card(t[i])}</div>`}
-  return h+foot()+`<div class="bar"><div>${S.gap===null?'Tap where the song goes':'<button class="main" data-act="lock">Lock it in</button>'}</div></div>`},
-reveal(){const ok=right(),t=me().tl,s=S.deck[S.cur],from=S.players.filter(p=>s.o.includes(p.id)).map(p=>p.name).join(' and ');
+place(){if(!local(me()))return watch();const t=me().tl.map(k=>S.deck[k]);
+  return score()+`<h2>${esc(me().name)}, where does it go?</h2><p>Is the song you’re hearing older or newer than your cards? Tap where it goes, then lock it in.</p>${spin}${auto()?'<div style="text-align:center"><button class="link small" data-act="again">Play it again</button> <button class="link small" data-act="swap">Swap song</button></div>':''}`
+  +(S.msg?`<p class="err" role="alert">${esc(S.msg)}</p><div style="text-align:center"><button class="link small" data-act="manual">Use a DJ instead</button></div>`:'')
+  +gaps(t,S.gap,'data-act')+foot()+`<div class="bar"><div>${S.gap===null?'Tap where the song goes':'<button class="main" data-act="lock">Lock it in</button>'}</div></div>`},
+reveal(){const ok=right(),t=me().tl,s=S.deck[S.cur],from=owners(s);
   let h=score()+`<h2 role="status">${ok?'Got it!':'Not quite'}</h2><p>${ok?`${esc(me().name)} keeps the card.`:`It’s from ${s.y}, so the card is discarded.`} From ${esc(from)}’s playlist.${s.u?` <a href="https://open.spotify.com/track/${esc(s.u)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</p>`;
   for(let i=0;i<=t.length;i++){if(S.gap===i)h+=`<div class="slot" id="new">${card(S.cur,ok?'good':'bad')}</div>`;if(t[i])h+=`<div class="slot">${card(t[i])}</div>`}
-  return h+`<details><summary class="small">Year looks wrong?</summary><p class="small">Remasters and greatest-hits albums often carry a later year. Fix it and the guess is judged again.</p><div class="row"><input class="grow" id="year" inputmode="numeric" maxlength="4" aria-label="Correct year" value="${s.y}"><button data-act="fix">Fix year</button></div></details>`
+  return h+wrongYear(s.y,'data-act')
   +`<div class="bar"><div><button class="main" data-act="next">${ok&&t.length+1>=S.target?'See who won':'Next turn'}</button></div></div>`},
-win(){const r=[...S.players].sort((a,b)=>b.tl.length-a.tl.length),top=r.filter(p=>p.tl.length===r[0].tl.length);
-  return`<h1>${esc(top.map(p=>p.name).join(' and '))} ${top.length>1?'tie':'wins'}!</h1>${r[0].tl.length<S.target?'<p>You ran out of songs, so the longest timeline takes it.</p>':''}
-  <div class="box">${r.map(p=>`<div class="pl"><b class="grow">${esc(p.name)}</b><span class="yr" style="font-size:24px">${p.tl.length}</span></div>`).join('')}</div>
-  <h2>The winning timeline</h2>${top[0].tl.map(k=>`<div class="slot">${card(k)}</div>`).join('')}
+win(){return winners(S.players.map(p=>({...p,tl:p.tl.map(k=>S.deck[k])})),S.target)+`
   <div class="bar"><div class="row"><button class="grow" data-act="quit">Change players</button><button class="main grow" style="width:auto" data-act="begin">Play again</button></div></div>`}};
-function draw(top){app.innerHTML=V[S.screen]();save();if(top)scrollTo(0,0)}
+function draw(top){paint(V[S.screen]());save();push();if(top)scrollTo(0,0)}
 
 /* ---- actions ---- */
 const SAMPLE={Maya:`Dancing Queen - ABBA - 1976
@@ -218,6 +346,7 @@ Uptown Funk - Mark Ronson - 2014
 Blinding Lights - The Weeknd - 2019
 As It Was - Harry Styles - 2022
 Espresso - Sabrina Carpenter - 2024`};
+function fixYear(y){if(!okYear(y))return;S.deck[S.cur].y=y;S.players.forEach(p=>p.songs.forEach(s=>{if(keyOf(s)===S.cur)s.y=y}));draw(true)}
 const uid=()=>Math.random().toString(36).slice(2,9);
 const A={
 async add(){const d=S.draft,f=document.getElementById('file').files[0],name=d.name.trim(),old=S.players.find(p=>p.id===S.edit);
@@ -248,18 +377,28 @@ async again(){const k=S.cur,here=()=>S.cur===k&&S.screen==='place';if(S.msg){S.m
 manual(){S.manual=true;S.screen='dj';S.gap=null;S.msg='';draw(true)},auto(){S.manual=false;draw(true)},
 begin(){S.asked=null;S.msg='';begin();draw(true)},
 playing(){S.screen='place';S.asked=null;draw(true)},
-swap(){S.msg='';S.screen='dj';S.gap=null;const k=deal(me());if(k)S.cur=k;else advance();draw(true)},
+swap(){S.msg='';S.screen='dj';S.gap=null;S.n++;const k=deal(me());if(k)S.cur=k;else advance();draw(true)},
 gap(i){S.gap=+i;draw()},
-lock(){S.msg='';S.screen='reveal';draw();document.getElementById('new').scrollIntoView({block:'center'})},
-fix(){const y=+document.getElementById('year').value;if(y>=1900&&y<=new Date().getFullYear()+1){S.deck[S.cur].y=y;
-  S.players.forEach(p=>p.songs.forEach(s=>{if(keyOf(s)===S.cur)s.y=y}));draw(true)}},
+lock(){S.msg='';S.screen='reveal';draw();document.getElementById('new')?.scrollIntoView({block:'center'})},
+fix(){fixYear(+document.getElementById('year').value)},
+skip(){advance();draw(true)},
+async invite(){S.msg='';S.opening=true;draw();
+  for(const k in RELAYS){const code=k+rand(16);try{await openRoom(code);for(let i=0;i<45&&!up;i++)await wait(200);if(up){S.room=code;break}net.end();net=null}catch{net?.end();net=null}}
+  S.opening=false;if(!S.room){S.msg='Couldn’t connect to the other phones. Check your internet and try again.'}draw();if(S.msg)document.getElementById('form').scrollIntoView();else stayAwake()},
+async copylink(_,b){try{await navigator.clipboard.writeText(invite());b.textContent='Copied'}catch{b.textContent='Couldn’t copy. Use the code'}},
+closeroom(){if(S.players.some(p=>!local(p))){S.msg='Remove the players on other phones first.';draw();return document.getElementById('form').scrollIntoView()}
+  const n=net;net=null;up=false;n?.send('state',{closed:true}).then(()=>{n.wipe('state');setTimeout(n.end,800)});S.room='';draw()},
 next(){const p=me();if(right())p.tl.splice(S.gap,0,S.cur);if(p.tl.length>=S.target)S.screen='win';else advance();draw(true)},
 askquit(){S.asked='quit';draw()},noquit(){S.asked=null;draw()},
 quit(){S.screen='setup';S.asked=null;draw(true)}};
-app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)return A[b.dataset.act](b.dataset.id,b);
-  const n=e.target.closest('[data-near]');if(n){const q=n.getBoundingClientRect();A.gap(+n.dataset.near+(e.clientY>q.top+q.height/2?1:0))}});
-app.addEventListener('input',e=>{if(e.target.id in S.draft){S.draft[e.target.id]=e.target.value;save()}});
-(async()=>{let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s&&V[s.screen]){S={...fresh(),...s};S.draft={...fresh().draft,...s.draft}}
-await finishSignIn();draw()})();
+app.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g)return g.disabled?0:GA[g.dataset.g](g.dataset.id);
+  const b=e.target.closest('[data-act]');if(b&&!b.disabled)return A[b.dataset.act](b.dataset.id,b);
+  const n=e.target.closest('[data-near]');if(n){const q=n.getBoundingClientRect();(G?GA:A).gap(+n.dataset.near+(e.clientY>q.top+q.height/2?1:0))}});
+app.addEventListener('input',e=>{const g={gname:'name',gurl:'url'}[e.target.id];if(g){G[g]=e.target.value;return gsave()}
+  if(e.target.id in S.draft){S.draft[e.target.id]=e.target.value;save()}});
+(async()=>{let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s&&V[s.screen]){S={...fresh(),...s};S.draft={...fresh().draft,...s.draft};S.busy={};S.opening=false}
+const code=location.hash.slice(1);addEventListener('hashchange',()=>location.reload());
+if(/^[ab][\w-]{20,}$/.test(code)&&code!==S.room)return startGuest(code);
+await finishSignIn();draw();if(S.room)openRoom(S.room).then(()=>draw(),()=>{})})();
 }
 </script></body></html>
