@@ -39,6 +39,9 @@ summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-le
 .gap{display:block;width:100%;min-height:0;height:36px;padding:0 8px;margin:4px 0;background:#fff6;border:2px dashed var(--ink);border-radius:12px;font-size:15px}[data-near]{cursor:pointer}.slot{margin:5px 0}
 /* full-bleed colour, so rounded phone corners only ever crop plain colour; the button is a pill well inside them */
 .bar{position:fixed;inset:auto 0 0;background:var(--me,var(--ink));color:#fff;border-radius:28px 28px 0 0;padding:16px max(26px,env(safe-area-inset-right,0px)) max(26px,env(safe-area-inset-bottom,0px)) max(26px,env(safe-area-inset-left,0px));box-shadow:0 80px 0 var(--me,var(--ink));z-index:5}.bar>div{max-width:480px;margin:auto;text-align:center;font-weight:800}.bar :focus-visible{outline-color:#fff}
+/* on a phone the keyboard pushes the bar up over the form, so it steps aside while someone types. It comes back a moment later, so it can't land under a finger */
+.bar,.toast{transition:visibility 0s .25s}@media(pointer:coarse){body:has(input:focus) :is(.bar,.toast){visibility:hidden;transition-delay:0s}}
+input:focus-visible{outline-offset:-1px}
 button.mini,.box button.mini{display:block;border:0;padding:0;min-height:0}.replay{text-align:center;margin:0 0 14px}.replay p{margin:0}
 .mini{width:84px;height:84px;border-radius:50%;margin:10px auto;background:radial-gradient(circle,var(--bg) 0 6%,var(--me,var(--red)) 7% 34%,transparent 35%),conic-gradient(#fff0 0 8%,#fff5 12%,#fff0 17% 58%,#fff5 62%,#fff0 67%),repeating-radial-gradient(circle,#231136 0 3px,#352049 4px 5px);animation:spin 1.8s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
@@ -66,7 +69,7 @@ body{transition:background .25s}body[data-v="1"]{--bg:#35c46f;--deep:#23a558}bod
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
-const VERSION='18',UPDATED='31 Dec 2026, 08:15'; /* raise the number with every commit */
+const VERSION='19',UPDATED='31 Dec 2026, 08:27'; /* raise the number with every commit */
 const MAXP=6,COLORS={blue:'#2563eb',pink:'#d6307c',teal:'#0b7f77',purple:'#7c3aed',orange:'#c2410c',brown:'#6f4320'};
 const KEY='not-my-song-1',app=document.getElementById('app');
 const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',c:''},msg:'',rmsg:'',wake:'',dated:{},fixed:{},turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0});
@@ -249,9 +252,9 @@ function gview(){const v=G.v;
     +gaps(mine.tl,G.gap,'data-g')+`<div class="bar"><div>${G.gap===null?'<div class="next">Tap where the song goes</div>':'<button class="main" data-g="lock">Lock it in</button>'}</div></div>`}
 let gscreen='';function gdraw(){G.wasStale=stale();const k=G.v?G.v.screen+G.v.n+page():'';paint(gview());if(k!==gscreen){gscreen=k;scrollTo(0,0)}}
 const gpick=()=>{const v=G.v,m=v.players.find(p=>p.cid===G.cid);return G.c&&!v.players.some(p=>p!==m&&p.c===G.c)?G.c:m?.c||freeColor(v.players,m)||''};
-const GA={paste(){return pasted('gurl',(u,e)=>{if(u)G.url=u;if(e)G.v.errs[G.cid]=e;else delete G.v.errs[G.cid];gsave();gdraw()})},color(c){G.c=c;gsave();gdraw()},join(){G.edit=false;if(!G.name.trim()||!G.url.trim()){G.v.errs[G.cid]=G.name.trim()?'Paste your playlist link.':'Add your name first.';return gdraw()}tell('join',{name:G.name,url:G.url,c:gpick()})},
+const GA={paste(){return pasted('gurl',(u,e)=>{if(u)G.url=u;if(e)G.v.errs[G.cid]=e;else delete G.v.errs[G.cid];gsave();gdraw()})},color(c){G.c=c;gsave();gdraw()},join(){closeKeyboard();G.edit=false;if(!G.name.trim()||!G.url.trim()){G.v.errs[G.cid]=G.name.trim()?'Paste your playlist link.':'Add your name first.';return gdraw()}tell('join',{name:G.name,url:G.url,c:gpick()})},
   edit(){G.edit=true;gdraw()},play(){tell('play')},back(){tell('back')},swap(){G.gap=null;tell('swap')},gap(i){G.gap=+i;gdraw()},
-  lock(){if(G.gap!==null)tell('lock',{gap:G.gap})},next(){tell('next')},fix(){const y=+document.getElementById('year').value;if(okYear(y))tell('fix',{y})}};
+  lock(){if(G.gap!==null)tell('lock',{gap:G.gap})},next(){tell('next')},fix(){closeKeyboard();const y=+document.getElementById('year').value;if(okYear(y))tell('fix',{y})}};
 
 /* ---- game rules ---- */
 /* the same song can sit under several Spotify IDs, so match on title and first artist, ignoring notes about the version (but not "Part 2") */
@@ -321,7 +324,8 @@ let seenVerdict='';function mood(){const v=app.querySelector('.verdict');documen
     e.innerHTML=Array.from({length:70},(_,i)=>`<i style="left:${Math.random()*100}%;background:${c[i%c.length]};--x:${Math.random()*160-80}px;animation-delay:${Math.random()*.7}s"></i>`).join('');document.body.append(e);setTimeout(()=>e.remove(),3200)}}
 const linkField=(id,val,d)=>`<label for="${id}">Spotify playlist link</label><div class="paste"><input id="${id}" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="open.spotify.com/playlist/…" value="${esc(val)}">${navigator.clipboard?.readText?`<button type="button" ${d}="paste">Paste</button>`:''}</div>`;
 async function pasted(id,use){let t;try{t=await navigator.clipboard.readText()}catch{document.getElementById(id)?.focus();return}
-  const m=/\S*spotify\S*playlist\S*/.exec(t||'');use(m?m[0]:'',m?'':'That’s not a playlist link. In Spotify, open the playlist, tap Share, then Copy link.')}
+  const m=/\S*spotify\S*playlist\S*/.exec(t||'');closeKeyboard();use(m?m[0]:'',m?'':'That’s not a playlist link. In Spotify, open the playlist, tap Share, then Copy link.')}
+const closeKeyboard=()=>{if(app.contains(document.activeElement))document.activeElement.blur()};
 /* the record grows into the full page, or shrinks into the timeline. Redraws part-way pick the movement up where it was. */
 let morph=null;const record=()=>app.querySelector('.disc,.mini'),still=matchMedia('(prefers-reduced-motion:reduce)');
 function flow(was){const now=record(),big=e=>e.classList.contains('disc');
@@ -395,7 +399,7 @@ function fixYear(y){if(!okYear(y))return;S.deck[S.cur].y=S.dated[S.cur]=y;S.fixe
 const uid=()=>Math.random().toString(36).slice(2,9);
 function closeRoom(){const n=net;net=null;up=false;qr='';n?.send('state',{closed:true}).then(()=>{n.wipe('state');setTimeout(n.end,800)});S.room=''}
 const A={
-async add(){const d=S.draft,name=d.name.trim(),old=S.players.find(p=>p.id===S.edit),id=(/playlist[/:]([A-Za-z0-9]{22})/.exec(d.url)||[])[1],btn=document.getElementById('addbtn');
+async add(){closeKeyboard();const d=S.draft,name=d.name.trim(),old=S.players.find(p=>p.id===S.edit),id=(/playlist[/:]([A-Za-z0-9]{22})/.exec(d.url)||[])[1],btn=document.getElementById('addbtn');
   const bad=m=>{S.msg=m;draw();document.getElementById('form')?.scrollIntoView()};S.msg='';
   if(!name)return bad('Add a name first.');
   if(!old&&S.players.length>=MAXP)return bad('The game is full. Six players is the most.');
@@ -436,7 +440,7 @@ gap(i){if(locking)return;S.gap=+i;draw()},
 async lock(){const k=S.cur;if(locking)return;undo=null;
   if(dating.has(k)&&!dated.has(k)){locking=true;draw();await Promise.race([dating.get(k),wait(2000)]);locking=false;if(S.cur!==k||!['dj','place'].includes(S.screen)||S.gap===null)return draw()}
   S.msg='';S.wake='';S.screen='reveal';draw(true)},
-fix(){fixYear(+document.getElementById('year').value)},
+fix(){closeKeyboard();fixYear(+document.getElementById('year').value)},
 skip(){const was={turn:S.turn,cur:S.cur,used:[...S.used],gap:S.gap},p=me();advance();S.msg='';S.wake='';
   undoable(p.name+'’s turn skipped',()=>Object.assign(S,was,{screen:'dj',n:S.n+1}));draw(true)},
 async invite(){S.rmsg='';S.opening=true;draw();

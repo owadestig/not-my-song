@@ -20,7 +20,7 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 6. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right. The song appears once, between the two cards it belongs between, also when the guess was wrong.
 7. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play and swap. This never costs the turn or the chosen spot. "Swap song" is only a failsafe and stays unlimited. No extra buttons for this on the timeline.
 8. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. The top says whose turn it is, name in their colour; the bar at the bottom is the only place that says what to do next, and keeps the same size when it turns into "Lock it in". It is one line, never a name. Instructions live in "How to play" before the game, not on the turn screen.
-9. Most players use iPhones with rounded screens. Anything at the bottom edge is a full-bleed colour (the current player's), with buttons as pills well inside the corners and the safe area.
+9. Most players use iPhones with rounded screens. Anything at the bottom edge is a full-bleed colour (the current player's), with buttons as pills well inside the corners and the safe area. The bar hides while someone types, because the iPhone keyboard pushes it up over the form.
 10. Spotify playlist links are the only way to add songs, and the Spotify app is the only way songs play. No files, pasted lists, samples, DJ mode or in-page player: the owner had them removed.
 11. Connecting Spotify comes first: until then the start page offers nothing else. Once connected, it is one small line at the very bottom.
 12. The start page's bottom bar holds "Start game", or one line saying what is still missing. No other button looks like it. Instructions belong in "How to play", not beside the controls.
@@ -100,7 +100,7 @@ Confirmed by the owner: sign-in and starting a song through Spotify.
 
 ## Version history
 
-Versions 1 to 17 are from 30 December 2026, version 18 from 31 December.
+Versions 1 to 17 are from 30 December 2026, versions 18 and up from 31 December.
 
 - **1 to 3:** first hosted version with playlist links, then the Client ID built in.
 - **4:** timeline opens as soon as the record is tapped; cards and gaps are easier to tap.
@@ -118,3 +118,4 @@ Versions 1 to 17 are from 30 December 2026, version 18 from 31 December.
 - **16:** simpler start page: connect Spotify first, code shown with "Own phones", "Start game" in the bottom bar. Removed DJ mode, in-page playback, files, pasted lists and samples.
 - **17:** "How to play" moved to the bottom of the start and join pages, since it is rarely opened.
 - **18:** a page that wakes a sleeping Spotify, automatic first release years, a more compact timeline, the result shown in place, a Paste button, a smaller picture, a calmer player list with undo, and shorter text after a player's first turn.
+- **19:** the bottom bar hides while typing, so it no longer covers the form above the iPhone keyboard.

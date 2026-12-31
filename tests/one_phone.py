@@ -18,6 +18,10 @@ with P() as p:
   assert g.locator('[data-act=begin]').count()==0 and 'You need 2 players' in g.inner_text('.bar') and g.locator('.qr,[data-act=invite]').count()==0
   for i,n in enumerate(['Ana','Ben']):
     g.fill('#name',n);g.fill('#url','https://open.spotify.com/playlist/'+'ab'[i]*22);g.tap('[data-act=add]');g.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={i+1}")
+  # the bar steps aside while typing, and is back after adding, closing the keyboard, or a mistake
+  shown=lambda:g.evaluate("getComputedStyle(document.querySelector('.bar')).visibility")=='visible'
+  assert shown();g.tap('#name');g.wait_for_timeout(50);assert not shown();g.screenshot(path='/tmp/typing.png');g.tap('[data-act=add]');g.wait_for_selector('.err');g.wait_for_timeout(350);assert shown()
+  g.tap('#url');g.wait_for_timeout(50);assert not shown();g.evaluate('document.activeElement.blur()');g.wait_for_timeout(350);assert shown();print('typing ok')
   assert 'Start game' in g.inner_text('.bar');g.evaluate('scrollTo(0,400)');g.wait_for_timeout(200);g.screenshot(path='/tmp/one.png');g.evaluate("document.querySelector('.bar').style.position='static'");g.screenshot(path='/tmp/onefull.png',full_page=True)
   g.tap('[data-act=begin]');g.wait_for_selector('[data-act=play]');n=0
   while S()['screen']!='win':
