@@ -27,6 +27,19 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 13. Removing a player and skipping a turn can be undone for a few seconds.
 14. The start page shows the version number, so the owner can see when GitHub has redeployed.
 
+## Game settings
+
+A collapsed panel on the start page. A normal game must still start without opening it. Only the first is on by default.
+
+- **Spread out the years:** when dealing, every year is as likely as any other, and years close to the player's own cards are rarer. It exists because a playlist with only songs from 2022 to 2024 made timelines too tight.
+- **Steal:** after a guess is locked in, someone who thinks it is wrong can put the song on their own timeline. They get the card if the guess was wrong and theirs is right. Everyone starts with 2 steals. Nobody can steal a song from their own playlist, unless everyone has it.
+- **Guess the exact year** and **Guess whose song it is:** only the player whose turn it is guesses, after locking in and before anyone can steal. Each right guess earns one steal, but only if the spot was right too. Turning either on turns Steal on.
+- Steal and the two guesses need at least 3 players. With two, every song is the other player's.
+- On several phones, the others get 12 seconds to steal, or until all have said no. Around one phone nothing is timed.
+- Order of a turn: `dj`, `place`, `extra` (the guesses), `steal`, `reveal`. Steps that are off are skipped. `judge()` works out the whole result.
+
+The owner chose these rules: steals as the reward, two steals each, only the current player guesses, and both must be right.
+
 ## Logo
 
 "Side-eye": a dark record with a red face glancing sideways, and one accent, blue light on the grooves. The owner tried a six-colour version and found it too busy, so keep it to dark, red and blue. Lettering is Bowlby One.
@@ -81,6 +94,7 @@ They use Python Playwright, Chrome and a simulated Spotify. Nothing has access t
 cd tests && npm install && cd ..
 python3 tests/several_phones.py   # main phone, two friends, reloads, a dropout, full game, colours, limit
 python3 tests/one_phone.py        # passing one phone around
+python3 tests/settings.py         # spread-out years, steal, the two guesses
 python3 tests/shared_songs.py     # duplicates, songs everyone has, identical playlists
 python3 tests/playback.py         # connecting first, Spotify asleep at the start, mid-game and after a break, reconnecting
 python3 tests/years.py            # first release years, slow and late answers, the Paste button
@@ -97,11 +111,14 @@ Confirmed by the owner: sign-in and starting a song through Spotify.
 
 ## Decided against
 
-- Letting waiting players guess along or steal a card.
+- The owner of a song saying something about it before the answer.
 - Stopping the music when a turn ends.
 - Limiting "Swap song".
 
 ## Ideas not started
+
+- **Generated decks (the owner wants this later, after polishing the rest):** songs that don't come from the players' playlists, so the game doesn't get stale. Spotify's search can filter by year, or the game could mix public user-made playlists, one per decade. Spotify's own editorial playlists can't be read.
+- From the same brainstorm, not decided: a guilty pleasure round (each player marks an embarrassing song), hot seat, defending your song with a vote, a sabotage card, letting everyone guess whose song it is.
 
 - Our own relay, if the public ones prove unreliable.
 
@@ -128,3 +145,4 @@ Versions 1 to 17 are from 30 December 2026, versions 18 and up from 31 December.
 - **19:** the bottom bar hides while typing, so it no longer covers the form above the iPhone keyboard.
 - **20:** the logo: start page, join page, tab and home screen icons, and link preview. It replaces the small picture of cards.
 - **21:** calmer logo: dark record, red face, blue accent.
+- **22:** game settings: spread-out years (on), steal, guess the exact year, and guess whose song it is.

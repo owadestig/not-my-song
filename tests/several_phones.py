@@ -91,6 +91,39 @@ try:
   print('turns',n,'plays',len(plays),S()['screen'],[ (p['name'],len(p['tl'])) for p in S()['players']])
   for z in G.values():z.wait_for_selector('text=winning timeline')
   h.tap('[data-act=begin]');G['Ben'].wait_for_selector('.score');print('round 2 ok');h.tap('[data-act=askquit]');h.tap('[data-act=quit]')
+  # steal and the two guesses, across phones
+  h.tap('#opts summary');h.tap('[data-id=exact]');h.tap('[data-id=whose]');assert S()['opt']['steal'];h.tap('[data-act=begin]');h.wait_for_selector('.score');seen=set()
+  for _ in range(60):
+    if S()['screen']=='win' or seen>={'extra','stolen','timeout','barred','passed'}:break
+    s=S();n=s['n'];me=s['players'][s['turn']];cur=s['deck'][s['cur']];remote=bool(me.get('cid'));g=G[me['name']] if remote else h;a='data-g' if remote else 'data-act'
+    fit=lambda q:sum(s['deck'][k]['y']<=cur['y'] for k in q['tl'])
+    ys=[s['deck'][k]['y'] for k in me['tl']];good=fit(me);bad=next((i for i in range(len(ys)+1) if not((i==0 or ys[i-1]<=cur['y']) and (i==len(ys) or cur['y']<=ys[i]))),good)
+    g.tap(f'[{a}=play]');g.tap(f'[{a}=gap][data-id="{bad}"]');g.tap(f'[{a}=lock]')
+    others=[q for q in s['players'] if q is not me];owner=next(q for q in others if q['id'] in cur['o']);free=[q for q in others if q['id'] not in cur['o']]
+    g.wait_for_selector(f'[{a}=who]');assert g.locator(f'[{a}=who]').count()==2 and cur['t'] not in g.inner_text('#app')
+    for z in G.values():assert cur['t'] not in z.evaluate("document.documentElement.outerHTML")
+    g.tap(f'[{a}=who][data-id="{owner["id"]}"]');g.tap(f'[{a}=answer]');seen.add('extra');h.wait_for_function("JSON.parse(localStorage['not-my-song-1']).screen!='extra'")
+    if S()['screen']=='steal':
+      canr=[q for q in free if q.get('cid') and S()['steals'][q['id']]>0]
+      ow=G.get(owner['name']) if owner.get('cid') and S()['steals'][owner['id']]>0 else None
+      if ow and 'barred' not in seen:ow.tap('[data-g=steal]');ow.wait_for_selector('text=own playlist, so you can');seen.add('barred');assert S()['steals'][owner['id']]>0;ow=None
+      if canr and 'stolen' not in seen:
+        q=canr[0];z=G[q['name']];before=S()['steals'][q['id']];z.tap('[data-g=steal]');z.wait_for_selector('text=steal it!');z.screenshot(path='/tmp/s1.png');z.tap(f'[data-g=gap][data-id="{fit(q)}"]');z.tap('[data-g=lock]');h.wait_for_selector('.verdict')
+        assert S()['steals'][q['id']]==before-1;st=S();assert st['thief']==q['id'];z.wait_for_selector('.verdict')
+        if bad!=good or not((bad==0 or ys[bad-1]<=cur['y']) and (bad==len(ys) or cur['y']<=ys[bad])):assert 'Stolen!' in z.inner_text('h2') and 'stole it' in h.inner_text('h2');seen.add('stolen');z.wait_for_timeout(900);z.screenshot(path='/tmp/s2.png');won=(q['name'],len(q['tl'])+1)
+      elif 'timeout' not in seen and 'stolen' in seen:
+        z=next(iter(G.values()));z.screenshot(path='/tmp/s3.png');t0=time.time();h.wait_for_selector('.verdict',timeout=16000);assert time.time()-t0>5;seen.add('timeout')
+      elif canr:
+        for q in [x for x in others if x.get('cid')]:
+          z=G[q['name']]
+          if q['id'] in {x['id'] for x in S()['players'] if S()['steals'][x['id']]>0} and q['id'] not in S()['passed']:z.wait_for_selector('[data-g=pass]');z.tap('[data-g=pass]')
+        if all(x.get('cid') for x in others):h.wait_for_selector('.verdict',timeout=5000);seen.add('passed')
+    if S()['screen']=='steal':h.tap('[data-act=finish]')
+    h.wait_for_selector('[data-act=next]');h.tap('[data-act=next]');h.wait_for_function('n=>{const s=JSON.parse(localStorage["not-my-song-1"]);return s.n!==n||s.screen==="win"}',arg=n);[z.wait_for_timeout(200) for z in G.values()]
+    if 'stolen' in seen and 'won' in dir() and won:assert next(len(q['tl']) for q in S()['players'] if q['name']==won[0])==won[1];won=None
+  print('steal across phones',sorted(seen));assert seen>={'extra','stolen','timeout','barred'}
+  if S()['screen']!='win':h.tap('[data-act=askquit]')
+  h.tap('[data-act=quit]')
   late.wait_for_selector('#gname')
   for i in range(3):
     h.fill('#name',f'P{i}');h.fill('#url',L+'def'[i]*22);h.tap('[data-act=add]');h.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={4+i}")
