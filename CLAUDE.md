@@ -33,12 +33,14 @@ A collapsed panel on the start page. A normal game must still start without open
 
 - **Spread out the years:** when dealing, every year is as likely as any other, and years close to the player's own cards are rarer. It exists because a playlist with only songs from 2022 to 2024 made timelines too tight.
 - **Steal:** after a guess is locked in, someone who thinks it is wrong can put the song on their own timeline. They get the card if the guess was wrong and theirs is right. Everyone starts with 2 steals. Nobody can steal a song from their own playlist, unless everyone has it.
-- **Guess the exact year** and **Guess whose song it is:** only the player whose turn it is guesses, after locking in and before anyone can steal. Each right guess earns one steal, but only if the spot was right too. Turning either on turns Steal on.
-- Steal and the two guesses need at least 3 players. With two, every song is the other player's.
+- **Guess the exact year** and **Guess whose song it is:** each works on its own, with or without Steal. Only the player whose turn it is guesses, after locking in and before anyone can steal. What a guess is worth depends on Steal:
+  - **Steal off: hard mode.** The guess has to be right to keep the card; the right spot alone isn't enough. With both on, both must be right.
+  - **Steal on:** each right guess earns one steal, but only if the spot was right too. A wrong one costs nothing.
+- Steal and guessing whose song it is need at least 3 players. With two, every song is the other player's. The exact year works with two, as hard mode.
 - On several phones, the others get 12 seconds to steal, or until all have said no. Around one phone nothing is timed.
 - Order of a turn: `dj`, `place`, `extra` (the guesses), `steal`, `reveal`. Steps that are off are skipped. `judge()` works out the whole result.
 
-The owner chose these rules: steals as the reward, two steals each, only the current player guesses, and both must be right.
+The owner chose these rules: steals as the reward when Steal is on, hard mode when it is off, two steals each, and only the current player guesses. The owner wants to be asked about game design choices before they are built.
 
 ## Logo
 
@@ -146,3 +148,4 @@ Versions 1 to 17 are from 30 December 2026, versions 18 and up from 31 December.
 - **20:** the logo: start page, join page, tab and home screen icons, and link preview. It replaces the small picture of cards.
 - **21:** calmer logo: dark record, red face, blue accent.
 - **22:** game settings: spread-out years (on), steal, guess the exact year, and guess whose song it is.
+- **23:** both guesses work without Steal, as a hard mode where they must be right to keep the card.

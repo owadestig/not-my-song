@@ -31,7 +31,7 @@ with P() as p:
   assert not g.locator('[role=switch]').first.is_visible();t('#opts summary');g.screenshot(path='/tmp/o1.png');opt=S()['opt'];assert opt=={'spread':True,'steal':False,'exact':False,'whose':False}
   act('target',10);wide=share(12);act('opt','spread') if g.locator('[role=switch]').first.is_visible() else (t('#opts summary'),act('opt','spread'));flat=share(12);print(f'recent songs: {flat:.0%} without spreading, {wide:.0%} with');assert wide<flat*.7
   if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
-  act('opt','whose');assert S()['opt']['steal'];act('opt','steal');assert not S()['opt']['whose'];act('opt','exact');act('opt','whose');g.locator('#opts').scroll_into_view_if_needed();g.screenshot(path='/tmp/o2.png')
+  act('opt','exact');act('opt','whose');assert 'Hard mode' in g.inner_text('#opts');act('opt','steal');assert 'Hard mode' not in g.inner_text('#opts');g.locator('#opts').scroll_into_view_if_needed();g.screenshot(path='/tmp/o2.png')
   act('begin');g.wait_for_selector('[data-act=play]');assert set(S()['steals'].values())=={2};seen=collections.Counter()
   while S()['screen']!='win' and (seen.total()<9 or not all(seen[k] for k in ('both','stolen','failed','wrongspot','barred'))):
     s=S();me=s['players'][s['turn']];c=s['deck'][s['cur']];y=c['y'];ys=[s['deck'][k]['y'] for k in me['tl']];ok=lambda q,i:(i==0 or s['deck'][q['tl'][i-1]]['y']<=y) and (i==len(q['tl']) or y<=s['deck'][q['tl'][i]]['y'])
@@ -64,4 +64,24 @@ with P() as p:
   print('rules',dict(seen));assert all(seen[k] for k in ('both','stolen','failed','wrongspot','barred'))
   # with two players there is nothing to steal, so the game goes straight to the answer
   if S()['screen']!='win':act('askquit')
-  act('quit');g.locator('[data-act=edit]').last.tap();act('remove');act('begin');g.wait_for_selector('[data-act=play]');act('play');g.locator('[data-act=gap]').first.tap();act('lock');g.wait_for_selector('.verdict');print('two players ok; errors',errs)
+  act('quit')
+  # hard mode: without Steal, the guesses have to be right to keep the card
+  def hard(names,rounds):
+    act('begin');g.wait_for_selector('[data-act=play]')
+    for right_year,right_name in rounds:
+      s=S();me=s['players'][s['turn']];c=s['deck'][s['cur']];i=sum(s['deck'][k]['y']<=c['y'] for k in me['tl']);act('play');act('gap',i);act('lock');assert 'only keep the card' in g.inner_text('#app') and g.locator('[data-act=who]').count()==(2 if names else 0)
+      g.evaluate("y=>{const e=document.getElementById('exact');e.value=y;e.dispatchEvent(new Event('input',{bubbles:true}))}",c['y'])
+      lo,hi=int(g.get_attribute('#exact','min')),int(g.get_attribute('#exact','max'))
+      if not right_year:
+        if lo==hi:right_year=True
+        else:act('step',1 if c['y']<hi else -1)
+      if names:
+        o=[q for q in s['players'] if q is not me];act('who',next(q['id'] for q in o if (q['id'] in c['o'])==right_name))
+      act('answer');g.wait_for_selector('.verdict');win=right_year and right_name;txt=g.inner_text('.verdict');assert ('Correct!' in txt)==win and ('Right spot, but the' in txt)==(not win),txt;assert g.locator('[data-act=steal]').count()==0 and 'Earned' not in g.inner_text('#app')
+      if not win:g.wait_for_timeout(700);g.screenshot(path='/tmp/h1.png')
+      act('next');assert next(len(q['tl']) for q in S()['players'] if q['id']==me['id'])==len(me['tl'])+win
+    act('askquit');act('quit')
+  if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
+  act('opt','steal');hard(True,[(True,True),(True,False),(False,True),(False,False)]);print('hard mode ok')
+  g.locator('[data-act=edit]').last.tap();act('remove');hard(False,[(True,True),(False,True)]) # two players: only the year is asked
+  print('two players ok; errors',errs)

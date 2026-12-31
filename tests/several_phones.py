@@ -92,7 +92,7 @@ try:
   for z in G.values():z.wait_for_selector('text=winning timeline')
   h.tap('[data-act=begin]');G['Ben'].wait_for_selector('.score');print('round 2 ok');h.tap('[data-act=askquit]');h.tap('[data-act=quit]')
   # steal and the two guesses, across phones
-  h.tap('#opts summary');h.tap('[data-id=exact]');h.tap('[data-id=whose]');assert S()['opt']['steal'];h.tap('[data-act=begin]');h.wait_for_selector('.score');seen=set()
+  h.tap('#opts summary');h.tap('[data-id=exact]');h.tap('[data-id=whose]');h.tap('[data-id=steal]');h.tap('[data-act=begin]');h.wait_for_selector('.score');seen=set()
   for _ in range(60):
     if S()['screen']=='win' or seen>={'extra','stolen','timeout','barred','passed'}:break
     s=S();n=s['n'];me=s['players'][s['turn']];cur=s['deck'][s['cur']];remote=bool(me.get('cid'));g=G[me['name']] if remote else h;a='data-g' if remote else 'data-act'
