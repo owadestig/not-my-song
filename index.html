@@ -59,7 +59,7 @@ body{transition:background .25s}body[data-v="1"]{--bg:#35c46f;--deep:#23a558}bod
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
-const VERSION='16',UPDATED='30 Dec 2026, 22:21'; /* raise the number with every commit */
+const VERSION='17',UPDATED='30 Dec 2026, 22:32'; /* raise the number with every commit */
 const MAXP=6,COLORS={blue:'#2563eb',pink:'#d6307c',teal:'#0b7f77',purple:'#7c3aed',orange:'#c2410c',brown:'#6f4320'};
 const KEY='not-my-song-1',app=document.getElementById('app');
 const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',c:''},msg:'',rmsg:'',turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0});
@@ -213,11 +213,11 @@ function gview(){const v=G.v;
   const err=t=>t?`<p class="err" role="alert">${esc(t)}</p>`:'',away=(!G.up||stale())?'<p class="err" role="status">Reconnecting. Make sure the game is open on the main phone.</p>':'';
   const busy=waiting('join')||v.busy[G.cid];
   if(v.screen==='setup'){const list=`<div class="box"><h2>Who’s in</h2>${v.players.length?v.players.map(p=>`<div class="pl">${dot(p)}<b class="grow">${esc(p.name)}</b><span class="small">${p.songs} songs</span></div>`).join(''):'<p>Nobody yet. Be the first.</p>'}</div>`;
-    if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. Waiting for the host to start.</p>${howto()}${list}<button data-g="edit" style="width:100%">Change name or playlist</button>`+version();
+    if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. Waiting for the host to start.</p>${list}<button data-g="edit" style="width:100%">Change name or playlist</button>${howto()}`+version();
     if(!mine&&v.players.length>=MAXP&&!busy)return`${away}<h1>This game is full</h1><p>Six players is the most. If someone drops out, you can join from this page.</p>${list}`+version();
     return`${away}<h1>Join the game</h1><p>Add your playlist. Your friends will have to guess your songs.</p><div class="box">${err(!busy&&v.errs[G.cid])}
     <label for="gname">Your name</label><input id="gname" maxlength="20" autocomplete="off" value="${esc(G.name)}">${swatches(v.players,mine,gpick(),"data-g")}<label for="gurl">Spotify playlist link</label><input id="gurl" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://open.spotify.com/playlist/…" value="${esc(G.url)}">
-    <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${howto()}${list}`+version()}
+    <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${list}${howto()}`+version()}
   if(!mine&&v.screen!=='win')return bar+away+'<h1>Game on</h1><p>This round started without you. Keep this page open and you can join the next one.</p>';
   if(v.screen==='win')return winners(v.players,v.target)+'<p>The host can start another round.</p>';
   const my=cur===mine;
@@ -320,7 +320,7 @@ setup(){app.style.removeProperty('--me');
   <div class="pic" aria-hidden="true"><div style="top:16px;background:#f4e8c8"><span class="yr">1976</span></div><div class="q" style="top:78px"><span class="yr">?</span>Goes about here</div><div style="top:142px;background:#7fd6d0"><span class="yr">1995</span></div></div>`,msg=S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:'';
   if(!signedIn())return top+`<div class="box"><h2>First, connect Spotify</h2>${msg}<p>The game plays its songs through your Spotify, so you need Premium. Only you do this. Your friends just add a playlist.</p></div>`+howto()+version()+connectBar();
   const stop=problem(),d=S.draft,old=S.players.find(p=>p.id===S.edit),full=S.players.length>=MAXP&&!old,many=S.mode==='many';
-  return top+howto(true)+`<div class="box"><h2 id="ml">How are you playing?</h2><div class="seg" role="group" aria-labelledby="ml" style="margin:12px 0"><button data-act="mode" data-id="one" aria-pressed="${!many}" ${S.opening?'disabled':''}>One phone</button><button data-act="mode" data-id="many" aria-pressed="${many}">Own phones</button></div>
+  return top+`<div class="box"><h2 id="ml">How are you playing?</h2><div class="seg" role="group" aria-labelledby="ml" style="margin:12px 0"><button data-act="mode" data-id="one" aria-pressed="${!many}" ${S.opening?'disabled':''}>One phone</button><button data-act="mode" data-id="many" aria-pressed="${many}">Own phones</button></div>
   ${many?room():'<p>Add everyone here, then pass this phone around.</p>'}</div>
   ${S.players.length?`<div class="box"><h2>Players</h2>${S.players.map(p=>`<div class="pl">${dot(p)}<span class="grow"><b>${esc(p.name)}</b><br><span class="small">${p.songs.length} songs${local(p)?'':', own phone'}</span></span>${local(p)?`<button data-act="edit" data-id="${p.id}">Edit</button>`:''}<button data-act="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')}</div>`:''}
   <div class="box" id="form">${full?`${msg}<h2>That’s everyone</h2><p>Six players is the most a game can have. Remove someone to make room.</p>`:`<h2>${old?'Edit player':many?'Playing on this phone too?':'Add a player'}</h2>${msg}
@@ -330,7 +330,7 @@ setup(){app.style.removeProperty('--me');
   <p class="small">${old?'Leave this empty to keep the same playlist.':'In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public.'}</p>
   <button class="main" data-act="add" id="addbtn">${old?'Save player':'Add player'}</button>${old?'<button class="link" data-act="cancel">Cancel</button>':''}`}</div>
   <div class="box"><h2 id="tl">Cards needed to win</h2><div class="seg" role="group" aria-labelledby="tl" style="margin-top:12px">${[5,7,10].map(n=>`<button data-act="target" data-id="${n}" aria-pressed="${S.target===n}">${n}</button>`).join('')}</div>${stop?.why?`<p class="small">${esc(stop.why)}</p>`:''}</div>
-  <p class="small" style="text-align:center;margin:26px 0 0">Spotify is connected. <button class="link small" data-act="signout">Disconnect</button></p>`+version()
+  ${howto(true)}<p class="small" style="text-align:center;margin:26px 0 0">Spotify is connected. <button class="link small" data-act="signout">Disconnect</button></p>`+version()
   +goBar(stop?`<div class="next">${stop.say}</div>`:'<button class="main" data-act="begin">Start game</button>')},
 dj(){if(!local(me()))return watch();const off=!signedIn();
   return score()+`<h2>${who(me())} it’s your turn</h2>${off?'<p>Spotify got disconnected. Connect it again and you’ll come right back to this song.</p>':`<p>${S.players.filter(local).length>1?`Pass the phone to ${esc(me().name)}. `:''}Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!</p>`}

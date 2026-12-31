@@ -108,3 +108,4 @@ All 30 December 2026.
 - **14:** songs that everyone has are no longer left out, and versions of the same song are matched more carefully. One prompt in the bottom bar instead of two, and nothing jumps when a spot is picked.
 - **15:** the bottom bar is filled with the player's colour, with a pill button that suits rounded iPhone screens.
 - **16:** simpler start page: connect Spotify first, code shown with "Own phones", "Start game" in the bottom bar. Removed DJ mode, in-page playback, files, pasted lists and samples.
+- **17:** "How to play" moved to the bottom of the start and join pages, since it is rarely opened.
