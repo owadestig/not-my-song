@@ -29,11 +29,10 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 
 ## Logo
 
-The owner picked "Side-eye, colour wheel": a record in six colours with a dark centre and a face glancing sideways. Lettering is Bowlby One.
+"Side-eye": a dark record with a red face glancing sideways, and one accent, blue light on the grooves. The owner tried a six-colour version and found it too busy, so keep it to dark, red and blue. Lettering is Bowlby One.
 
 - Large on an empty start page, one line once players are added and on the join page. Not on turn screens, and no loading screen.
-- `icon.svg` is the simplified small version for browser tabs. `icon-180.png` is the iPhone home screen icon, `icon-512.png` Android's, and `preview.png` the picture chats show for the link.
-- Red stands in for brown in the wheel. Brown stays a player colour, because red means wrong in the game.
+- `icon.svg` is the simplified small version for browser tabs. `icon-180.png` is the iPhone home screen icon, `icon-512.png` Android's, and `preview-2.png` the picture chats show for the link. Chats remember previews by address, so give a changed picture a new file name.
 
 ## Two ways to play
 
@@ -128,3 +127,4 @@ Versions 1 to 17 are from 30 December 2026, versions 18 and up from 31 December.
 - **18:** a page that wakes a sleeping Spotify, automatic first release years, a more compact timeline, the result shown in place, a Paste button, a smaller picture, a calmer player list with undo, and shorter text after a player's first turn.
 - **19:** the bottom bar hides while typing, so it no longer covers the form above the iPhone keyboard.
 - **20:** the logo: start page, join page, tab and home screen icons, and link preview. It replaces the small picture of cards.
+- **21:** calmer logo: dark record, red face, blue accent.
