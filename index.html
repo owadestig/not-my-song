@@ -3,6 +3,11 @@
 <title>Not my song</title>
 <meta name="claude:search" content="A pass-the-phone music party game. One main phone signs in to Spotify and plays the music; friends join by scanning a code, each player adds a playlist link and sees their own timeline on their own phone, then guesses where other people's songs belong on a timeline by year; nobody is dealt a song from their own playlist. Bright yellow page with coloured song cards in a vertical stack and a big red record as the play button. Also called a music timeline game, a song year guessing game or a Hitster-style game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffc82e">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json">
+<meta name="description" content="The music game where you guess your friends’ songs.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://owadestig.github.io/not-my-song/"><meta property="og:title" content="Not my song"><meta property="og:description" content="The music game where you guess your friends’ songs.">
+<meta property="og:image" content="https://owadestig.github.io/not-my-song/preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A colourful record glancing sideways, next to the words Not my song"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <style>
 :root{--bg:#ffc82e;--ink:#231136;--card:#fffaf0;--red:#e3342b;--deep:#f2b010}
@@ -22,9 +27,7 @@ label{font-weight:800;display:block;margin:14px 0 5px}a{color:inherit}
 .err{background:var(--red);color:#fff;font-weight:700;border-radius:12px;padding:10px 14px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* setup */
-.pic{position:relative;height:134px;margin:14px -18px 6px;background:var(--deep);overflow:hidden}
-.pic div{position:absolute;left:50%;width:230px;height:44px;margin-left:-115px;border-radius:14px;display:flex;align-items:center;gap:14px;padding:0 18px;font-weight:800;box-shadow:0 5px 0 #23113633}
-.pic .yr{font-size:20px}.pic .q{background:var(--ink);color:#fff;transform:translateX(44px) rotate(-5deg);z-index:2}
+.logo{display:flex;align-items:center;gap:10px;font-size:min(9vw,38px);white-space:nowrap}.logo svg{width:1.42em;flex:none}.logo.big{gap:20px;font-size:min(11.5vw,50px);line-height:1;margin:6px 0 16px}.logo.big svg{width:2.9em}
 .pl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:2px solid #23113618}
 .seg{display:flex;gap:8px}.seg button{flex:1}.seg button[aria-pressed=true]{background:var(--ink)!important;color:#fff}
 summary{font-weight:800;cursor:pointer;padding:12px 0}ol{margin:4px 0;padding-left:22px}
@@ -69,7 +72,7 @@ body{transition:background .25s}body[data-v="1"]{--bg:#35c46f;--deep:#23a558}bod
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
-const VERSION='19',UPDATED='31 Dec 2026, 08:27'; /* raise the number with every commit */
+const VERSION='20',UPDATED='31 Dec 2026, 08:46'; /* raise the number with every commit */
 const MAXP=6,COLORS={blue:'#2563eb',pink:'#d6307c',teal:'#0b7f77',purple:'#7c3aed',orange:'#c2410c',brown:'#6f4320'};
 const KEY='not-my-song-1',app=document.getElementById('app');
 const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',c:''},msg:'',rmsg:'',wake:'',dated:{},fixed:{},turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0});
@@ -219,6 +222,7 @@ const flush=()=>{if(G.up&&G.q[0])G.net.send('tap',G.q[0])};
 function tell(act,more={}){G.q.push({cid:G.cid,id:Math.max(Date.now(),(G.last||0)+1),n:G.v?.n,act,...more});G.last=G.q.at(-1).id;gsave();if(G.q.length===1)flush();gdraw(true)}
 const page=()=>{const a=G.q.filter(m=>m.act==='play'||m.act==='back').at(-1)?.act;return a==='play'?'place':a==='back'?'dj':G.v.screen};
 const waiting=a=>G.q.some(m=>m.act===a);
+const logo=big=>`<h1 class="logo${big?' big':''}" aria-label="Not my song"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="#231136"></circle><path d="M100 100 L100.0 8.0 A92 92 0 0 1 179.7 54.0 Z" fill="#2563eb"></path><path d="M100 100 L179.7 54.0 A92 92 0 0 1 179.7 146.0 Z" fill="#f0489b"></path><path d="M100 100 L179.7 146.0 A92 92 0 0 1 100.0 192.0 Z" fill="#14a89d"></path><path d="M100 100 L100.0 192.0 A92 92 0 0 1 20.3 146.0 Z" fill="#7c3aed"></path><path d="M100 100 L20.3 146.0 A92 92 0 0 1 20.3 54.0 Z" fill="#ff7a2b"></path><path d="M100 100 L20.3 54.0 A92 92 0 0 1 100.0 8.0 Z" fill="#e3342b"></path><circle cx="100" cy="100" r="82" fill="none" stroke="#231136" stroke-opacity="0.35" stroke-width="2.5"></circle><circle cx="100" cy="100" r="72" fill="none" stroke="#231136" stroke-opacity="0.35" stroke-width="2.5"></circle><circle cx="100" cy="100" r="62" fill="#231136"></circle><ellipse cx="79" cy="90" rx="18" ry="22" fill="#fffaf0"></ellipse><circle cx="86" cy="93" r="9.5" fill="#231136"></circle><ellipse cx="121" cy="90" rx="18" ry="22" fill="#fffaf0"></ellipse><circle cx="128" cy="93" r="9.5" fill="#231136"></circle><path d="M84 133 Q102 137 118 127" fill="none" stroke="#fffaf0" stroke-width="7" stroke-linecap="round"></path></svg><span aria-hidden="true">${big?'Not<br>my<br>song':'Not my song'}</span></h1>`;
 const howto=()=>`<details class="box how"><summary>How to play</summary><ol><li>Everyone starts with one card on their timeline.</li><li>On your turn, tap the record to hear a mystery song. It won’t be one of yours, unless everyone has it. No song comes up twice.</li><li>Is it older or newer than the cards on your timeline? Tap the spot where it belongs. Oldest is at the top.</li><li>Lock it in. Get it right and you keep the card. Get it wrong and it’s gone.</li><li>The first to collect enough cards wins.</li></ol></details>`;
 const version=()=>`<p class="small" style="text-align:center;margin-top:6px">Version ${VERSION}, updated ${UPDATED}</p>`;
 const spin='<div class="mini" role="img" aria-label="Song playing"></div>';
@@ -227,7 +231,7 @@ const replay=d=>`<div class="replay"><button class="mini" ${d}="back" aria-label
 const stack=(tl,t='Your timeline')=>`<h2 style="margin-top:22px">${t}</h2>${tl.map(s=>`<div class="slot">${face(s)}</div>`).join('')}`;
 function gview(){const v=G.v;
   if(G.closed)return'<h1>That’s a wrap</h1><p>The host closed this game. Ask them for a new link to play again.</p>';
-  if(!v)return`<h1>Not my song</h1><p>${G.err?esc(G.err):'Finding the game… Keep it open on the main phone.'}</p>`;
+  if(!v)return`${logo(true)}<p>${G.err?esc(G.err):'Finding the game… Keep it open on the main phone.'}</p>`;
   const mine=v.players.find(p=>p.cid===G.cid),cur=v.players.find(p=>p.id===v.turn);
   if(cur)app.style.setProperty('--me',paintOf(cur));const bar=v.screen==='setup'?'':chips(v.players,cur,v.target);
   const err=t=>t?`<p class="err" role="alert">${esc(t)}</p>`:'',away=(!G.up||stale())?'<p class="err" role="status">Reconnecting. Make sure the game is open on the main phone.</p>':'';
@@ -235,7 +239,7 @@ function gview(){const v=G.v;
   if(v.screen==='setup'){const list=`<div class="box"><h2>Who’s in</h2>${v.players.length?v.players.map(p=>`<div class="pl">${dot(p)}<b class="grow">${esc(p.name)}</b><span class="small">${p.songs} songs</span></div>`).join(''):'<p>Nobody yet. Be the first.</p>'}</div>`;
     if(mine&&!G.edit&&!busy&&!v.errs[G.cid])return`${away}<h1>You’re in, ${esc(mine.name)}</h1><p>${mine.songs} songs loaded. Waiting for the host to start.</p>${list}<button data-g="edit" style="width:100%">Change name or playlist</button>${howto()}`+version();
     if(!mine&&v.players.length>=MAXP&&!busy)return`${away}<h1>This game is full</h1><p>Six players is the most. If someone drops out, you can join from this page.</p>${list}`+version();
-    return`${away}<h1>Join the game</h1><p>Add your playlist. Your friends will have to guess your songs.</p><div class="box">${err(!busy&&v.errs[G.cid])}
+    return`${away}${logo()}<h2 style="margin-top:20px">Join the game</h2><p>Add your playlist. Your friends will have to guess your songs.</p><div class="box">${err(!busy&&v.errs[G.cid])}
     <label for="gname">Your name</label><input id="gname" maxlength="20" autocomplete="off" value="${esc(G.name)}">${swatches(v.players,mine,gpick(),"data-g")}${linkField('gurl',G.url,'data-g')}
     <p class="small">In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public. You don’t need to sign in.</p><button class="main" data-g="join" ${busy?'disabled':''}>${busy?'Loading your songs…':'Join'}</button></div>${list}${howto()}`+version()}
   if(!mine&&v.screen!=='win')return bar+away+'<h1>Game on</h1><p>This round started without you. Keep this page open and you can join the next one.</p>';
@@ -360,8 +364,7 @@ wake(){app.style.removeProperty('--me');return`<h1>Spotify is asleep</h1><p>Open
   <div class="nap" aria-hidden="true"></div><p role="status" style="text-align:center;min-height:1.5em"><b>${checking?'Checking…':stillAsleep?'Still asleep. Make sure a song has started playing in Spotify.':''}</b></p>
   <div style="text-align:center"><button class="link small" data-act="recheck" ${checking?'disabled':''}>I’ve done that</button> <button class="link small" data-act="anyway">Carry on without checking</button></div>`+goBar('<a class="main" href="spotify://">Open Spotify</a>')},
 setup(){app.style.removeProperty('--me');
-  const pic=`<div class="pic" aria-hidden="true"><div style="top:12px;background:#f4e8c8"><span class="yr">1976</span></div><div class="q" style="top:43px"><span class="yr">?</span>Goes about here</div><div style="top:78px;background:#7fd6d0"><span class="yr">1995</span></div></div>`,
-    top=`<h1>Not my song</h1><p>Place your friends’ songs in the right year.</p>${S.players.length||S.mode==='many'?'':pic}`,msg=S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:'';
+  const top=`${logo(!S.players.length&&S.mode==='one')}<p>Place your friends’ songs in the right year.</p>`,msg=S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:'';
   if(!signedIn())return top+`<div class="box"><h2>First, connect Spotify</h2>${msg}<p>The game plays its songs through your Spotify, so you need Premium. Only you do this. Your friends just add a playlist.</p></div>`+howto()+version()+connectBar();
   const stop=problem(),d=S.draft,old=S.players.find(p=>p.id===S.edit),full=S.players.length>=MAXP&&!old,many=S.mode==='many';
   return top+`<div class="box"><h2 id="ml">How are you playing?</h2><div class="seg" role="group" aria-labelledby="ml" style="margin:12px 0"><button data-act="mode" data-id="one" aria-pressed="${!many}" ${S.opening?'disabled':''}>One phone</button><button data-act="mode" data-id="many" aria-pressed="${many}">Own phones</button></div>
