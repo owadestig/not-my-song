@@ -15,9 +15,10 @@ with P() as p:
   g=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome')).new_context(viewport={'width':375,'height':740},has_touch=True,is_mobile=True).new_page();errs=[];g.on('pageerror',lambda e:errs.append(str(e)));g.route('**/*',h);g.goto(U)
   g.evaluate("localStorage['not-my-song-1-spotify']=JSON.stringify({access:'t',refresh:'r',until:Date.now()+9e6})");g.reload()
   S=lambda:json.loads(g.evaluate("localStorage['not-my-song-1']"))
+  assert g.locator('[data-act=begin]').count()==0 and 'You need 2 players' in g.inner_text('.bar') and g.locator('.qr,[data-act=invite]').count()==0
   for i,n in enumerate(['Ana','Ben']):
     g.fill('#name',n);g.fill('#url','https://open.spotify.com/playlist/'+'ab'[i]*22);g.tap('[data-act=add]');g.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={i+1}")
-  print(g.inner_text('#app').split('\n')[-1],'| invite shown:',g.locator('[data-act=invite]').count());g.screenshot(path='/tmp/one.png',full_page=True)
+  assert 'Start game' in g.inner_text('.bar');g.evaluate('scrollTo(0,400)');g.wait_for_timeout(200);g.screenshot(path='/tmp/one.png');g.evaluate("document.querySelector('.bar').style.position='static'");g.screenshot(path='/tmp/onefull.png',full_page=True)
   g.tap('[data-act=begin]');n=0
   while S()['screen']!='win':
     n+=1;s=S();me=s['players'][s['turn']];y=s['deck'][s['cur']]['y'];g.tap('[data-act=play]');i=sum(s['deck'][k]['y']<=y for k in me['tl']);g.tap(f'[data-act=gap][data-id="{i}"]');g.tap('[data-act=lock]');assert g.inner_text('h2')=='Correct!';g.tap('[data-act=next]')

@@ -35,8 +35,8 @@ try:
     g=b.new_context(viewport={'width':375,'height':740},has_touch=True,is_mobile=True).new_page();g.set_default_timeout(25000);g.on('pageerror',lambda e:errs.append(n+': '+str(e)));g.route('**/*',mk(n));g.goto(url);return g
   h=phone('host',U);h.evaluate("localStorage['not-my-song-1-spotify']=JSON.stringify({access:'t',refresh:'r',until:Date.now()+9e6})");h.reload()
   S=lambda:json.loads(h.evaluate("localStorage['not-my-song-1']"))
-  h.tap('[data-act=mode][data-id=many]');t=time.time();h.tap('[data-act=invite]');h.wait_for_selector('.qr svg');print('room open after',round(time.time()-t,1),'s',S()['room'][0]);link=U+'#'+S()['room']
-  h.wait_for_selector('text=Ready for people');h.locator('.qr').scroll_into_view_if_needed();h.screenshot(path='/tmp/m1.png')
+  t=time.time();h.tap('[data-act=mode][data-id=many]');h.wait_for_selector('.qr svg');print('room open after',round(time.time()-t,1),'s',S()['room'][0]);link=U+'#'+S()['room']
+  h.wait_for_selector('text=Ready for people');h.locator('#ml').scroll_into_view_if_needed();h.evaluate("document.getElementById('ml').scrollIntoView()");h.screenshot(path='/tmp/m1.png')
   G={}
   for n in ['Ben','Cy']:
     g=G[n]=phone(n,link);g.wait_for_selector('#gname')
@@ -62,7 +62,9 @@ try:
       def rec():
         g.wait_for_timeout(600);m=g.locator('.replay .mini').bounding_box();g.touchscreen.tap(m['x']+m['width']/2,m['y']+m['height']/2)
       rec();g.tap('[data-g=play]');g.wait_for_selector('[data-g=gap]');g.wait_for_timeout(500);assert len(plays)==k+1
-      h.tap('[data-act=manual]');g.wait_for_selector('text=host is starting');h.tap('[data-act=playing]');rec();h.wait_for_selector('a.disc');h.tap('[data-act=auto]');g.tap('[data-g=play]');g.wait_for_selector('[data-g=gap]');print('friend replay ok')
+      # Spotify drops out on the main phone in the middle of a turn, then comes back
+      tok=h.evaluate("localStorage['not-my-song-1-spotify']");h.evaluate("localStorage['not-my-song-1-spotify']='{}'");h.reload();h.wait_for_selector('[data-act=signin]');rec();g.wait_for_selector('text=Connect it again on the main phone')
+      h.evaluate("t=>localStorage['not-my-song-1-spotify']=t",tok);h.reload();g.wait_for_selector('[data-g=play]');g.tap('[data-g=play]');g.wait_for_selector('[data-g=gap]');print('friend replay ok')
     ys=[s['deck'][x]['y'] for x in me['tl']];i=sum(y<=cur['y'] for y in ys)
     if random.random()<.3:i=0
     if remote and not shots and len(ys)>=2:
@@ -91,8 +93,9 @@ try:
   for i in range(3):
     h.fill('#name',f'P{i}');h.fill('#url',L+'def'[i]*22);h.tap('[data-act=add]');h.wait_for_function(f"document.querySelectorAll('[data-act=remove]').length=={4+i}")
   assert h.locator('#name').count()==0 and len({p['c'] for p in S()['players']})==6;late.wait_for_selector('text=This game is full');print('cap ok')
+  h.tap('[data-act=mode][data-id=one]');assert 'Remove the players' in h.inner_text('.err') and S()['room']
   while h.locator('[data-act=remove]').count():h.locator('[data-act=remove]').first.tap()
-  h.tap('[data-act=closeroom]');G['Ben'].wait_for_selector('text=a wrap');print('closed ok; errors',errs)
+  h.tap('[data-act=mode][data-id=one]');assert not S()['room'] and h.locator('.qr').count()==0;G['Ben'].wait_for_selector('text=a wrap');print('closed ok; errors',errs)
   l=open('/tmp/relay.log').read();print('plaintext leak:',any(w in l for w in ['Ben','Song','spotify']),l.count('\n'))
 finally:R.terminate();W.terminate()
 from PIL import Image

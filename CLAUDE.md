@@ -18,15 +18,18 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 4. The player whose turn it is can place the song while it is playing. Never wait for Spotify's reply before opening the timeline.
 5. Two to six players. Six preset colours, each used once: blue, pink, teal, purple, orange, brown. Green and red mean right and wrong, so they are not player colours.
 6. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right.
-7. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play, swap and DJ. This never costs the turn or the chosen spot. No extra buttons for this on the timeline.
+7. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play and swap. This never costs the turn or the chosen spot. No extra buttons for this on the timeline.
 8. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. The top says whose turn it is, name in their colour; the bar at the bottom is the only place that says what to do next, and keeps the same size when it turns into "Lock it in". It is one line, never a name. Instructions live in "How to play" before the game, not on the turn screen.
 9. Most players use iPhones with rounded screens. Anything at the bottom edge is a full-bleed colour (the current player's), with buttons as pills well inside the corners and the safe area.
-10. The start page shows the version number, so the owner can see when GitHub has redeployed.
+10. Spotify playlist links are the only way to add songs, and the Spotify app is the only way songs play. No files, pasted lists, samples, DJ mode or in-page player: the owner had them removed.
+11. Connecting Spotify comes first: until then the start page offers nothing else. Once connected, it is one small line at the very bottom.
+12. The start page's bottom bar holds "Start game", or one line saying what is still missing. No other button looks like it. Instructions belong in "How to play", not beside the controls.
+13. The start page shows the version number, so the owner can see when GitHub has redeployed.
 
 ## Two ways to play
 
 - **One phone:** everyone is added on one phone, which is passed around.
-- **Own phones:** one main phone is signed in to Spotify, connected to the speaker and runs the game. Friends scan a code, add a name, colour and playlist link, and see their own timeline. They do not sign in. The host can play on the main phone too.
+- **Own phones:** one main phone is signed in to Spotify, connected to the speaker and runs the game. Choosing it shows the code right there. Friends scan it, add a name, colour and playlist link, and see their own timeline. They do not sign in. The host can play on the main phone too.
 
 ## Stack
 
@@ -42,11 +45,8 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 - The app is on Spotify's Personal tier. Only the host signs in, so its user limit does not matter.
 - Playlists come from `GET /playlists/{id}/items`, up to 1000 songs. Private playlists and Spotify's own editorial playlists fail.
 - Years come from the album's release date, so remasters and compilations can be wrong. "Year looks wrong?" on the result screen fixes one and judges the guess again.
-- Songs without a Spotify ID (samples, pasted lists) are looked up by search when played.
-- "Where songs play" has two settings:
-  - **Spotify app** (default): Web API playback on the active device. The app must have been used recently, or Spotify answers 404.
-  - **In the game:** Spotify's Web Playback SDK inside the page. Needs extra permissions, so it asks for a new sign-in. Developers report trouble with it in iPhone Safari.
-- DJ mode, where someone opens the song in Spotify by hand, is the fallback.
+- Songs play through the Web API on the host's active Spotify device. The Spotify app must have been used recently, or Spotify answers 404 and the game asks the host to wake it.
+- If the connection is lost mid-game, the game keeps its place and asks the host to connect again.
 - A web page cannot bring itself back to the front after the Spotify app opens. Avoid opening the app.
 
 ### Talking between phones
@@ -74,14 +74,13 @@ cd tests && npm install && cd ..
 python3 tests/several_phones.py   # main phone, two friends, reloads, a dropout, full game, colours, limit
 python3 tests/one_phone.py        # passing one phone around
 python3 tests/shared_songs.py     # duplicates, songs everyone has, identical playlists
-python3 tests/playback.py         # sample songs, sleeping Spotify, playing in the game
+python3 tests/playback.py         # connecting first, sleeping or silent Spotify, reconnecting mid-game
 ```
 
 Set `CHROME` if Chrome is not at `/usr/bin/google-chrome`. They need port 8123 and 9001 free.
 
 ## Not yet confirmed on real phones
 
-- "In the game" playback, above all in iPhone Safari.
 - Several real phones through the public relays.
 - A full game with six people.
 
@@ -108,3 +107,4 @@ All 30 December 2026.
 - **13:** tapping the record while placing grows it back into the full record page, replacing the buttons under it.
 - **14:** songs that everyone has are no longer left out, and versions of the same song are matched more carefully. One prompt in the bottom bar instead of two, and nothing jumps when a spot is picked.
 - **15:** the bottom bar is filled with the player's colour, with a pill button that suits rounded iPhone screens.
+- **16:** simpler start page: connect Spotify first, code shown with "Own phones", "Start game" in the bottom bar. Removed DJ mode, in-page playback, files, pasted lists and samples.
