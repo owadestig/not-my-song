@@ -92,7 +92,7 @@ try:
   for z in G.values():z.wait_for_selector('text=winning timeline')
   h.tap('[data-act=begin]');G['Ben'].wait_for_selector('.score');print('round 2 ok');h.tap('[data-act=askquit]');h.tap('[data-act=quit]')
   # steal and the two guesses, across phones
-  h.tap('#opts summary');h.tap('[data-id=exact]');h.tap('[data-id=whose]');h.tap('[data-id=steal]');h.tap('[data-act=begin]');h.wait_for_selector('.score');seen=set()
+  h.tap('#opts summary');h.tap('[data-id=exact]');h.tap('[data-id=whose]');h.tap('[data-id=song]');h.tap('[data-id=steal]');h.tap('[data-act=begin]');h.wait_for_selector('.score');seen=set()
   for _ in range(60):
     if S()['screen']=='win' or seen>={'extra','stolen','timeout','barred','passed'}:break
     s=S();n=s['n'];me=s['players'][s['turn']];cur=s['deck'][s['cur']];remote=bool(me.get('cid'));g=G[me['name']] if remote else h;a='data-g' if remote else 'data-act'
@@ -102,7 +102,7 @@ try:
     others=[q for q in s['players'] if q is not me];owner=next(q for q in others if q['id'] in cur['o']);free=[q for q in others if q['id'] not in cur['o']]
     g.wait_for_selector(f'[{a}=who]');assert g.locator(f'[{a}=who]').count()==2 and cur['t'] not in g.inner_text('#app')
     for z in G.values():assert cur['t'] not in z.evaluate("document.documentElement.outerHTML")
-    g.tap(f'[{a}=who][data-id="{owner["id"]}"]');g.tap(f'[{a}=answer]');seen.add('extra');h.wait_for_function("JSON.parse(localStorage['not-my-song-1']).screen!='extra'")
+    g.fill('#gt',cur['t'].lower());g.fill('#ga','the '+cur['a']);g.tap(f'[{a}=who][data-id="{owner["id"]}"]');assert g.input_value('#gt')==cur['t'].lower();g.tap(f'[{a}=answer]');seen.add('extra');h.wait_for_function("JSON.parse(localStorage['not-my-song-1']).screen!='extra'")
     if S()['screen']=='steal':
       canr=[q for q in free if q.get('cid') and S()['steals'][q['id']]>0]
       ow=G.get(owner['name']) if owner.get('cid') and S()['steals'][owner['id']]>0 else None

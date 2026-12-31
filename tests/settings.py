@@ -28,7 +28,7 @@ with P() as p:
         act('swap')
       act('askquit');act('quit')
     return hit/max(tot,1)
-  assert not g.locator('[role=switch]').first.is_visible();t('#opts summary');g.screenshot(path='/tmp/o1.png');opt=S()['opt'];assert opt=={'spread':True,'steal':False,'exact':False,'whose':False}
+  assert not g.locator('[role=switch]').first.is_visible();t('#opts summary');g.screenshot(path='/tmp/o1.png');opt=S()['opt'];assert opt=={'spread':True,'steal':False,'exact':False,'whose':False,'song':False}
   act('target',10);wide=share(12);act('opt','spread') if g.locator('[role=switch]').first.is_visible() else (t('#opts summary'),act('opt','spread'));flat=share(12);print(f'recent songs: {flat:.0%} without spreading, {wide:.0%} with');assert wide<flat*.7
   if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
   act('opt','exact');act('opt','whose');assert 'Hard mode' in g.inner_text('#opts');act('opt','steal');assert 'Hard mode' not in g.inner_text('#opts');g.locator('#opts').scroll_into_view_if_needed();g.screenshot(path='/tmp/o2.png')
@@ -84,4 +84,19 @@ with P() as p:
   if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
   act('opt','steal');hard(True,[(True,True),(True,False),(False,True),(False,False)]);print('hard mode ok')
   g.locator('[data-act=edit]').last.tap();act('remove');hard(False,[(True,True),(False,True)]) # two players: only the year is asked
-  print('two players ok; errors',errs)
+  print('two players ok')
+  # title and artist, typed: small mistakes are fine, and the table can overrule the rest
+  if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
+  act('opt','exact');act('opt','song');act('begin');g.wait_for_selector('[data-act=play]')
+  def song(ti,ar,place=True):
+    s=S();me=s['players'][s['turn']];c=s['deck'][s['cur']];ys=[s['deck'][k]['y'] for k in me['tl']];i=sum(y<=c['y'] for y in ys)
+    if not place:i=next(j for j in range(len(ys)+1) if not((j==0 or ys[j-1]<=c['y']) and (j==len(ys) or c['y']<=ys[j])))
+    act('play');act('gap',i);act('lock');g.fill('#gt',ti(c));g.fill('#ga',ar(c));g.wait_for_timeout(50);assert g.evaluate("getComputedStyle(document.querySelector('.bar')).visibility")=='hidden';g.screenshot(path='/tmp/n1.png')
+    g.locator('#ga').press('Enter');g.wait_for_timeout(350);act('answer');g.wait_for_selector('.verdict');return me,c
+  size=lambda me:next(len(q['tl']) for q in S()['players'] if q['id']==me['id'])
+  me,c=song(lambda c:c['t'].lower().replace('tune','tnue'),lambda c:c['a'].upper());assert 'Correct!' in g.inner_text('h2') and not g.locator('[data-act=count]').count();act('next');assert size(me)==len(me['tl'])+1
+  me,c=song(lambda c:'something else',lambda c:'<b>x</b>');assert 'the title and the artist had to be right' in g.inner_text('.verdict') and g.locator('[data-act=count]').count()==2 and not g.locator('.notes b').count();g.wait_for_timeout(600);g.screenshot(path='/tmp/n2.png')
+  act('count','t');assert 'Not quite' in g.inner_text('h2');act('count','a');assert 'Correct!' in g.inner_text('h2');act('count','a');assert 'Not quite' in g.inner_text('h2');act('count','a');act('next');assert size(me)==len(me['tl'])+1
+  me,c=song(lambda c:'',lambda c:c['a']);assert 'the title had to be right' in g.inner_text('.verdict') and 'No title' in g.inner_text('#app') and not g.locator('[data-act=count]').count();act('next');assert size(me)==len(me['tl'])
+  me,c=song(lambda c:c['t'],lambda c:c['a'],False);assert 'It goes' in g.inner_text('.verdict');act('next');assert size(me)==len(me['tl'])
+  print('title and artist ok; errors',errs)

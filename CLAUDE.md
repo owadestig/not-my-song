@@ -33,10 +33,11 @@ A collapsed panel on the start page. A normal game must still start without open
 
 - **Spread out the years:** when dealing, every year is as likely as any other, and years close to the player's own cards are rarer. It exists because a playlist with only songs from 2022 to 2024 made timelines too tight.
 - **Steal:** after a guess is locked in, someone who thinks it is wrong can put the song on their own timeline. They get the card if the guess was wrong and theirs is right. Everyone starts with 2 steals. Nobody can steal a song from their own playlist, unless everyone has it.
-- **Guess the exact year** and **Guess whose song it is:** each works on its own, with or without Steal. Only the player whose turn it is guesses, after locking in and before anyone can steal. What a guess is worth depends on Steal:
-  - **Steal off: hard mode.** The guess has to be right to keep the card; the right spot alone isn't enough. With both on, both must be right.
+- **Guess the exact year**, **Guess whose song it is** and **Guess the title and artist:** each works on its own, with or without Steal. Only the player whose turn it is guesses, after locking in and before anyone can steal. What a guess is worth depends on Steal:
+  - **Steal off: hard mode.** The guess has to be right to keep the card; the right spot alone isn't enough. With several on, all must be right.
   - **Steal on:** each right guess earns one steal, but only if the spot was right too. A wrong one costs nothing.
-- Steal and guessing whose song it is need at least 3 players. With two, every song is the other player's. The exact year works with two, as hard mode.
+- Title and artist are one setting and count as one guess: both must be right, and together they earn one steal. They are typed, and forgiving: capitals, accents, punctuation, a leading "the", brackets and version notes don't matter, and longer answers may have more wrong letters (`near()`). Numbers must match. Any one of the listed artists will do. If the game says no but the table disagrees, "Count it" on the result page overrules it, and can be undone.
+- Steal and guessing whose song it is need at least 3 players. With two, every song is the other player's. The exact year and the title and artist work with two, as hard mode.
 - On several phones, the others get 12 seconds to steal, or until all have said no. Around one phone nothing is timed.
 - Order of a turn: `dj`, `place`, `extra` (the guesses), `steal`, `reveal`. Steps that are off are skipped. `judge()` works out the whole result.
 
@@ -97,6 +98,7 @@ cd tests && npm install && cd ..
 python3 tests/several_phones.py   # main phone, two friends, reloads, a dropout, full game, colours, limit
 python3 tests/one_phone.py        # passing one phone around
 python3 tests/settings.py         # spread-out years, steal, the two guesses
+node tests/spelling.js            # which typed titles and artists count
 python3 tests/shared_songs.py     # duplicates, songs everyone has, identical playlists
 python3 tests/playback.py         # connecting first, Spotify asleep at the start, mid-game and after a break, reconnecting
 python3 tests/years.py            # first release years, slow and late answers, the Paste button
@@ -149,3 +151,4 @@ Versions 1 to 17 are from 30 December 2026, versions 18 and up from 31 December.
 - **21:** calmer logo: dark record, red face, blue accent.
 - **22:** game settings: spread-out years (on), steal, guess the exact year, and guess whose song it is.
 - **23:** both guesses work without Steal, as a hard mode where they must be right to keep the card.
+- **24:** guess the title and artist, typed and forgiving, with "Count it" for close calls.
