@@ -17,14 +17,15 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 3. The game never shows the title, artist or year before the guess is locked in.
 4. The player whose turn it is can place the song while it is playing. Never wait for Spotify's reply before opening the timeline.
 5. Two to six players. Six preset colours, each used once: blue, pink, teal, purple, orange, brown. Green and red mean right and wrong, so they are not player colours.
-6. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right.
-7. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play and swap. This never costs the turn or the chosen spot. No extra buttons for this on the timeline.
+6. Right or wrong must be obvious at a glance, without being oversized: whole screen green or red, tick or cross, some confetti when right. The song appears once, between the two cards it belongs between, also when the guess was wrong.
+7. If a song never started, there is always a way back while placing it: tapping the small record grows it into the full record page, with play and swap. This never costs the turn or the chosen spot. "Swap song" is only a failsafe and stays unlimited. No extra buttons for this on the timeline.
 8. Keep the turn screen uncluttered: the current player shows name and score, everyone else a small box with colour, first letter and score. The top says whose turn it is, name in their colour; the bar at the bottom is the only place that says what to do next, and keeps the same size when it turns into "Lock it in". It is one line, never a name. Instructions live in "How to play" before the game, not on the turn screen.
 9. Most players use iPhones with rounded screens. Anything at the bottom edge is a full-bleed colour (the current player's), with buttons as pills well inside the corners and the safe area.
 10. Spotify playlist links are the only way to add songs, and the Spotify app is the only way songs play. No files, pasted lists, samples, DJ mode or in-page player: the owner had them removed.
 11. Connecting Spotify comes first: until then the start page offers nothing else. Once connected, it is one small line at the very bottom.
 12. The start page's bottom bar holds "Start game", or one line saying what is still missing. No other button looks like it. Instructions belong in "How to play", not beside the controls.
-13. The start page shows the version number, so the owner can see when GitHub has redeployed.
+13. Removing a player and skipping a turn can be undone for a few seconds.
+14. The start page shows the version number, so the owner can see when GitHub has redeployed.
 
 ## Two ways to play
 
@@ -44,8 +45,8 @@ A phone-friendly web game in the spirit of music timeline card games. Live at ht
 - The redirect address registered with Spotify is `https://owadestig.github.io/not-my-song/`, with the final slash.
 - The app is on Spotify's Personal tier. Only the host signs in, so its user limit does not matter.
 - Playlists come from `GET /playlists/{id}/items`, up to 1000 songs. Private playlists and Spotify's own editorial playlists fail.
-- Years come from the album's release date, so remasters and compilations can be wrong. "Year looks wrong?" on the result screen fixes one and judges the guess again.
-- Songs play through the Web API on the host's active Spotify device. The Spotify app must have been used recently, or Spotify answers 404 and the game asks the host to wake it.
+- Playlist years come from the album's release date, so remasters and compilations are often too late. While a song plays, `dateSong()` searches for the same title and artist in earlier years and uses the earliest. Locking in waits up to two seconds for the answer. An answer never changes a card already on a timeline or already judged. Found years are remembered in `dated`, and years fixed by hand in `fixed` always win. "Year looks wrong?" on the result screen fixes one and judges the guess again.
+- Songs play through the Web API on the host's active Spotify device. The Spotify app falls asleep when unused, before a game or during a break in one. The game checks when Start is tapped, on every play, on reload, and when the host comes back after more than a minute away. If it is asleep, a full page (`V.wake`) offers "Open Spotify", and the game carries on by itself when the host returns.
 - If the connection is lost mid-game, the game keeps its place and asks the host to connect again.
 - A web page cannot bring itself back to the front after the Spotify app opens. Avoid opening the app.
 
@@ -74,7 +75,8 @@ cd tests && npm install && cd ..
 python3 tests/several_phones.py   # main phone, two friends, reloads, a dropout, full game, colours, limit
 python3 tests/one_phone.py        # passing one phone around
 python3 tests/shared_songs.py     # duplicates, songs everyone has, identical playlists
-python3 tests/playback.py         # connecting first, sleeping or silent Spotify, reconnecting mid-game
+python3 tests/playback.py         # connecting first, Spotify asleep at the start, mid-game and after a break, reconnecting
+python3 tests/years.py            # first release years, slow and late answers, the Paste button
 ```
 
 Set `CHROME` if Chrome is not at `/usr/bin/google-chrome`. They need port 8123 and 9001 free.
@@ -86,13 +88,19 @@ Set `CHROME` if Chrome is not at `/usr/bin/google-chrome`. They need port 8123 a
 
 Confirmed by the owner: sign-in and starting a song through Spotify.
 
+## Decided against
+
+- Letting waiting players guess along or steal a card.
+- Stopping the music when a turn ends.
+- Limiting "Swap song".
+
 ## Ideas not started
 
 - Our own relay, if the public ones prove unreliable.
 
 ## Version history
 
-All 30 December 2026.
+Versions 1 to 17 are from 30 December 2026, version 18 from 31 December.
 
 - **1 to 3:** first hosted version with playlist links, then the Client ID built in.
 - **4:** timeline opens as soon as the record is tapped; cards and gaps are easier to tap.
@@ -109,3 +117,4 @@ All 30 December 2026.
 - **15:** the bottom bar is filled with the player's colour, with a pill button that suits rounded iPhone screens.
 - **16:** simpler start page: connect Spotify first, code shown with "Own phones", "Start game" in the bottom bar. Removed DJ mode, in-page playback, files, pasted lists and samples.
 - **17:** "How to play" moved to the bottom of the start and join pages, since it is rarely opened.
+- **18:** a page that wakes a sleeping Spotify, automatic first release years, a more compact timeline, the result shown in place, a Paste button, a smaller picture, a calmer player list with undo, and shorter text after a player's first turn.

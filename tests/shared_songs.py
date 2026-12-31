@@ -25,7 +25,7 @@ with P() as p:
     k=g.locator('[data-act=edit]').count();g.fill('#name',n)
     PL['abcdef'[len(PL)]]=l;g.fill('#url','https://open.spotify.com/playlist/'+'abcdef'[len(PL)-1]*22);c('add');g.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={k+1}")
   def game():
-    c('begin');s=S();ids=[q['id'] for q in s['players']];name={q['id']:q['name'] for q in s['players']};dealt=[(q['name'],q['tl'][0]) for q in s['players']]
+    c('begin');g.wait_for_selector('[data-act=play]');s=S();ids=[q['id'] for q in s['players']];name={q['id']:q['name'] for q in s['players']};dealt=[(q['name'],q['tl'][0]) for q in s['players']]
     while S()['screen']!='win':
       s=S();me=s['players'][s['turn']];dealt.append((me['name'],s['cur']));c('play')
       y=s['deck'][s['cur']]['y'];ys=[s['deck'][k]['y'] for k in me['tl']];i=0 if ys[0]<y else len(ys) # wrong on purpose, to use up every song
@@ -44,5 +44,5 @@ with P() as p:
     if q[0] in d:assert d[q[0]]=='Cy'
     if e[0] in d:got.add(d[e[0]])
   print('song everyone has went to',sorted(got));assert got
-  while g.locator('[data-act=remove]').count():g.locator('[data-act=remove]').first.click()
+  while g.locator('[data-act=edit]').count():g.locator('[data-act=edit]').first.click();c('remove')
   add('Ana',own('Same',8));add('Ben',own('Same',8));game();print('two identical playlists still play; errors',errs)

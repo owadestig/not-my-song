@@ -46,7 +46,7 @@ try:
   # host types while a friend changes details
   h.locator('#name').focus();h.keyboard.type('An');G['Cy'].tap('[data-g=edit]');G['Cy'].fill('#gname','Cyd');G['Cy'].tap('[data-g=join]');G['Cy'].wait_for_selector('text=in, Cyd');G['Cyd']=G.pop('Cy')
   h.wait_for_timeout(200);h.keyboard.type('a');print('host field',h.input_value('#name'))
-  h.fill('#url',L+'a'*22);h.tap('[data-act=add]');h.wait_for_function("document.querySelectorAll('[data-act=remove]').length==3")
+  h.fill('#url',L+'a'*22);h.tap('[data-act=add]');h.wait_for_function("document.querySelectorAll('[data-act=edit]').length==3")
   cs=[p['c'] for p in S()['players']];print('colours',cs);assert len(set(cs))==3
   G['Cyd'].tap('[data-g=edit]');G['Cyd'].wait_for_function("document.querySelectorAll('.sw button:disabled').length==2");G['Cyd'].screenshot(path='/tmp/m2.png',full_page=True);G['Cyd'].tap('[data-g=color][data-id=brown]');G['Cyd'].tap('[data-g=join]');G['Cyd'].wait_for_selector('text=in, Cyd');assert S()['players'][1]['c']=='brown';h.tap('[data-act=begin]');late=phone('late',link);late.wait_for_selector('text=started without you')
   n=0;shots=0;done=set()
@@ -55,6 +55,8 @@ try:
     remote=bool(me.get('cid'));g=G[me['name']] if remote else h;a='data-g' if remote else 'data-act'
     if n==4 and remote:g.reload()
     if n==5:h.reload();h.wait_for_timeout(1500)
+    if remote and 'skip' not in done:
+      done.add('skip');h.tap('[data-act=skip]');assert S()['cur']!=s['cur'];h.tap('[data-act=undo]');assert S()['cur']==s['cur'] and S()['turn']==s['turn'];g.wait_for_selector('[data-g=play]');g.wait_for_timeout(300);print('skip undone')
     k=len(plays);g.tap(f'[{a}=play]');g.wait_for_selector(f'[{a}=gap]');g.wait_for_timeout(250);assert len(plays)==k+1 and cur['u'] in plays[-1]
     assert cur['t'] not in g.inner_text('#app')
     if remote and 'replay' not in done:
@@ -91,10 +93,10 @@ try:
   h.tap('[data-act=begin]');G['Ben'].wait_for_selector('.score');print('round 2 ok');h.tap('[data-act=askquit]');h.tap('[data-act=quit]')
   late.wait_for_selector('#gname')
   for i in range(3):
-    h.fill('#name',f'P{i}');h.fill('#url',L+'def'[i]*22);h.tap('[data-act=add]');h.wait_for_function(f"document.querySelectorAll('[data-act=remove]').length=={4+i}")
+    h.fill('#name',f'P{i}');h.fill('#url',L+'def'[i]*22);h.tap('[data-act=add]');h.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={4+i}")
   assert h.locator('#name').count()==0 and len({p['c'] for p in S()['players']})==6;late.wait_for_selector('text=This game is full');print('cap ok')
   h.tap('[data-act=mode][data-id=one]');assert 'Remove the players' in h.inner_text('.err') and S()['room']
-  while h.locator('[data-act=remove]').count():h.locator('[data-act=remove]').first.tap()
+  while h.locator('[data-act=edit]').count():h.locator('[data-act=edit]').first.tap();h.tap('[data-act=remove]')
   h.tap('[data-act=mode][data-id=one]');assert not S()['room'] and h.locator('.qr').count()==0;G['Ben'].wait_for_selector('text=a wrap');print('closed ok; errors',errs)
   l=open('/tmp/relay.log').read();print('plaintext leak:',any(w in l for w in ['Ben','Song','spotify']),l.count('\n'))
 finally:R.terminate();W.terminate()

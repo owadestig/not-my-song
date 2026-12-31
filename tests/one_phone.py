@@ -19,15 +19,17 @@ with P() as p:
   for i,n in enumerate(['Ana','Ben']):
     g.fill('#name',n);g.fill('#url','https://open.spotify.com/playlist/'+'ab'[i]*22);g.tap('[data-act=add]');g.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={i+1}")
   assert 'Start game' in g.inner_text('.bar');g.evaluate('scrollTo(0,400)');g.wait_for_timeout(200);g.screenshot(path='/tmp/one.png');g.evaluate("document.querySelector('.bar').style.position='static'");g.screenshot(path='/tmp/onefull.png',full_page=True)
-  g.tap('[data-act=begin]');n=0
+  g.tap('[data-act=begin]');g.wait_for_selector('[data-act=play]');n=0
   while S()['screen']!='win':
-    n+=1;s=S();me=s['players'][s['turn']];y=s['deck'][s['cur']]['y'];g.tap('[data-act=play]');i=sum(s['deck'][k]['y']<=y for k in me['tl']);g.tap(f'[data-act=gap][data-id="{i}"]');g.tap('[data-act=lock]');assert g.inner_text('h2')=='Correct!';g.tap('[data-act=next]')
+    n+=1;s=S();me=s['players'][s['turn']];y=s['deck'][s['cur']]['y'];g.tap('[data-act=play]');i=sum(s['deck'][k]['y']<=y for k in me['tl']);g.tap(f'[data-act=gap][data-id="{i}"]');g.tap('[data-act=lock]');assert g.inner_text('h2')=='Correct!' and g.locator('.verdict .yr').count()<=3;g.tap('[data-act=next]')
   g.tap('[data-act=quit]')
-  while g.locator('[data-act=remove]').count():g.locator('[data-act=remove]').first.tap()
+  # removing can be undone, and puts the player back in the same place
+  names=lambda:[q['name'] for q in S()['players']];g.locator('[data-act=edit]').first.tap();g.tap('[data-act=remove]');assert names()==['Ben'];g.tap('[data-act=undo]');assert names()==['Ana','Ben'];print('undo ok')
+  while g.locator('[data-act=edit]').count():g.locator('[data-act=edit]').first.tap();g.tap('[data-act=remove]')
   assert not g.locator('.how ol').is_visible();g.tap('.how summary');assert g.locator('.how ol').is_visible()
   for i,nm in enumerate(['Wilhelmina Montgomery','Mohammed','Wes','Åsa','Maximilian','Zoe']):
     g.fill('#name',nm);g.fill('#url','https://open.spotify.com/playlist/'+'cdefgh'[i]*22);g.tap('[data-act=add]');g.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={i+1}")
-  g.tap('[data-act=begin]')
+  g.tap('[data-act=begin]');g.wait_for_selector('[data-act=play]')
   for w in (375,320):
     g.set_viewport_size({'width':w,'height':740})
     for i in range(6):
