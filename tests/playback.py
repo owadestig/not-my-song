@@ -46,7 +46,7 @@ with P() as p:
   small=size();rec();assert size()>small and g.locator('[data-act=gap]').count()==0 and len(plays)==n
   g.tap('[data-act=play]');g.wait_for_timeout(700);assert len(plays)==n+1 and not g.locator('.err').count() and S()['cur']==song
   g.locator('[data-act=gap]').first.tap();rec();mode[0]='silent';g.tap('[data-act=play]');g.wait_for_timeout(700);assert g.locator('[data-act=lock]').is_enabled() # the chosen spot is kept
-  mode[0]='ok';g.tap('[data-act=lock]');g.tap('[data-act=next]');print('replay ok')
+  mode[0]='ok';g.tap('[data-act=lock]');g.tap(':is([data-act=next],[data-act=bank])');print('replay ok')
   # Spotify access is withdrawn in the middle of a game
   mode[0]='revoked';token({'access':'t','refresh':'r','until':0});g.reload();song=S()['cur'];g.tap('[data-act=play]');g.wait_for_selector('.err');rec()
   assert g.locator('[data-act=play]').count()==0;mode[0]='ok';g.tap('[data-act=signin]');g.wait_for_selector('[data-act=play]');assert S()['cur']==song;print('reconnect ok')

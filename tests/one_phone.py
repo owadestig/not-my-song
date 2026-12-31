@@ -25,7 +25,7 @@ with P() as p:
   assert 'Start game' in g.inner_text('.bar');g.evaluate('scrollTo(0,400)');g.wait_for_timeout(200);g.screenshot(path='/tmp/one.png');g.evaluate("document.querySelector('.bar').style.position='static'");g.screenshot(path='/tmp/onefull.png',full_page=True)
   g.tap('[data-act=begin]');g.wait_for_selector('[data-act=play]');n=0
   while S()['screen']!='win':
-    n+=1;s=S();me=s['players'][s['turn']];y=s['deck'][s['cur']]['y'];g.tap('[data-act=play]');i=sum(s['deck'][k]['y']<=y for k in me['tl']);g.tap(f'[data-act=gap][data-id="{i}"]');g.tap('[data-act=lock]');assert g.inner_text('h2')=='Correct!' and g.locator('.verdict .yr').count()<=3;g.tap('[data-act=next]')
+    n+=1;s=S();me=s['players'][s['turn']];y=s['deck'][s['cur']]['y'];g.tap('[data-act=play]');i=sum(s['deck'][k]['y']<=y for k in me['tl']);g.tap(f'[data-act=gap][data-id="{i}"]');g.tap('[data-act=lock]');assert g.inner_text('h2')=='Correct!' and g.locator('.verdict .yr').count()<=3;g.tap(':is([data-act=next],[data-act=bank])')
   g.tap('[data-act=quit]')
   # removing can be undone, and puts the player back in the same place
   names=lambda:[q['name'] for q in S()['players']];g.locator('[data-act=edit]').first.tap();g.tap('[data-act=remove]');assert names()==['Ben'];g.tap('[data-act=undo]');assert names()==['Ana','Ben'];print('undo ok')
@@ -40,6 +40,6 @@ with P() as p:
       g.tap('[data-act=play]');boxes=[x.bounding_box() for x in g.locator('.score span').all()];assert len(boxes)==6 and max(b['x']+b['width'] for b in boxes)<=w-10 and max(b['y'] for b in boxes)-min(b['y'] for b in boxes)<8,(w,i,boxes)
       if i==0:g.screenshot(path=f'/tmp/six{w}.png')
       z=lambda:g.evaluate("[document.querySelector('.bar').offsetHeight,document.querySelector('#app').scrollHeight]")
-      g.wait_for_timeout(550);b4=z();i==0 and g.screenshot(path='/tmp/bar0.png');g.locator('[data-act=gap]').first.tap();g.wait_for_timeout(300);assert z()==b4,('page jumped',b4,z());i==0 and w==375 and g.screenshot(path='/tmp/bar1.png');w==375 and i==0 and __import__('shutil').copy('/tmp/bar0.png','/tmp/bar00.png');g.tap('[data-act=lock]');g.tap('[data-act=next]')
+      g.wait_for_timeout(550);b4=z();i==0 and g.screenshot(path='/tmp/bar0.png');g.locator('[data-act=gap]').first.tap();g.wait_for_timeout(300);assert z()==b4,('page jumped',b4,z());i==0 and w==375 and g.screenshot(path='/tmp/bar1.png');w==375 and i==0 and __import__('shutil').copy('/tmp/bar0.png','/tmp/bar00.png');g.tap('[data-act=lock]');g.tap(':is([data-act=next],[data-act=bank])')
   print('six ok')
   print('one phone turns',n,errs)

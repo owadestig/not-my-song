@@ -1,5 +1,6 @@
-"""Game settings around one phone: spread-out years, steal, the two guesses, and what each one earns."""
+"""Game settings around one phone: spread-out years, steal, the three rule sets, and streaks."""
 import os,json,collections
+NEXT=':is([data-act=next],[data-act=bank])'
 from playwright.sync_api import sync_playwright as P
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 U='https://owadestig.github.io/not-my-song/';H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
@@ -28,75 +29,73 @@ with P() as p:
         act('swap')
       act('askquit');act('quit')
     return hit/max(tot,1)
-  assert not g.locator('[role=switch]').first.is_visible();t('#opts summary');g.screenshot(path='/tmp/o1.png');opt=S()['opt'];assert opt=={'spread':True,'steal':False,'exact':False,'whose':False,'song':False}
+  assert not g.locator('[role=switch]').first.is_visible();t('#opts summary');g.screenshot(path='/tmp/o1.png');opt=S()['opt'];assert opt['rules']=='easy' and opt['spread'] and not opt['steal']
   act('target',10);wide=share(12);act('opt','spread') if g.locator('[role=switch]').first.is_visible() else (t('#opts summary'),act('opt','spread'));flat=share(12);print(f'recent songs: {flat:.0%} without spreading, {wide:.0%} with');assert wide<flat*.7
-  if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
-  act('opt','exact');act('opt','whose');assert 'Hard mode' in g.inner_text('#opts');act('opt','steal');assert 'Hard mode' not in g.inner_text('#opts');g.locator('#opts').scroll_into_view_if_needed();g.screenshot(path='/tmp/o2.png')
-  act('begin');g.wait_for_selector('[data-act=play]');assert set(S()['steals'].values())=={2};seen=collections.Counter()
-  while S()['screen']!='win' and (seen.total()<9 or not all(seen[k] for k in ('both','stolen','failed','wrongspot','barred'))):
-    s=S();me=s['players'][s['turn']];c=s['deck'][s['cur']];y=c['y'];ys=[s['deck'][k]['y'] for k in me['tl']];ok=lambda q,i:(i==0 or s['deck'][q['tl'][i-1]]['y']<=y) and (i==len(q['tl']) or y<=s['deck'][q['tl'][i]]['y'])
-    good=next(i for i in range(len(ys)+1) if ok(me,i));bad=next((i for i in range(len(ys)+1) if not ok(me,i)),None)
-    others=[q for q in s['players'] if q is not me];owner=next(q for q in others if q['id'] in c['o']);thief=next(q for q in others if q is not owner)
-    want='both' if not seen['both'] else 'stolen' if not seen['stolen'] else 'failed' if not seen['failed'] else 'wrongspot' if not seen['wrongspot'] else 'barred'
-    if want!='both' and want!='failed' and bad is None:want='both'
-    act('play');act('gap',good if want in('both','failed') else bad);act('lock');assert c['t'] not in g.inner_text('#app') and 'Tap a name' in g.inner_text('.bar')
-    d=y-int(g.input_value('#exact'))
-    if want=='both':
-      for _ in range(abs(d)) if abs(d)<4 else []:act('step',1 if d>0 else -1)
-      if abs(d)>=4:g.evaluate("y=>{const e=document.getElementById('exact');e.value=y;e.dispatchEvent(new Event('input',{bubbles:true}))}",y)
-      assert g.inner_text('#exactn')==str(y)
-    act('who',owner['id']);seen[want]==0 and want=='both' and g.screenshot(path='/tmp/o3.png');act('answer');before=S()['steals']
-    if S()['screen']=='steal':
-      if want=='barred' and before[owner['id']]:act('steal',owner['id']);assert 'own playlist' in g.inner_text('.err') and S()['steals']==before
-      if want in('stolen','failed') and before[thief['id']]:
-        want=='stolen' and g.screenshot(path='/tmp/o4.png');act('steal',thief['id']);i=next(i for i in range(len(thief['tl'])+1) if ok(thief,i));act('gap',i);act('lock')
-      else:act('finish')
-    g.wait_for_selector('.verdict');now=S()['steals'];txt=g.inner_text('#app')
-    if want=='both':assert 'Correct!' in txt and 'Earned 2 steals' in txt
-    if want=='stolen':assert 'stole it' in txt and now[thief['id']]==before[thief['id']]-1;g.wait_for_timeout(900);g.screenshot(path='/tmp/o5.png')
-    if want=='failed':assert 'Correct!' in txt and 'tried to steal' in txt and 'Earned' in txt
-    if want in('wrongspot','barred'):assert 'spotted' in txt and 'Earned' not in txt
-    act('next');e=S();size=lambda st,q:next(len(x['tl']) for x in st['players'] if x['id']==q['id'])
-    assert size(e,me)==len(me['tl'])+(want in('both','failed')) and size(e,thief)==len(thief['tl'])+(want=='stolen')
-    if want=='both':assert e['steals'][me['id']]==before[me['id']]+2
-    if want in('wrongspot','barred'):assert e['steals'][me['id']]==before[me['id']]
-    seen[want]+=1;assert g.evaluate('document.documentElement.scrollWidth')<=375
-  print('rules',dict(seen));assert all(seen[k] for k in ('both','stolen','failed','wrongspot','barred'))
-  # with two players there is nothing to steal, so the game goes straight to the answer
-  if S()['screen']!='win':act('askquit')
-  act('quit')
-  # hard mode: without Steal, the guesses have to be right to keep the card
-  def hard(names,rounds):
+  def panel():
+    if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
+  def start(rules,**o):
+    panel();act('rules',rules);cur=S()['opt']
+    for k,v in o.items(): # tick before unticking, because hard mode keeps at least one
+      if v and not S()['opt'][k]:act('opt',k)
+    for k,v in o.items():
+      if not v and S()['opt'][k]:act('opt',k)
     act('begin');g.wait_for_selector('[data-act=play]')
-    for right_year,right_name in rounds:
-      s=S();me=s['players'][s['turn']];c=s['deck'][s['cur']];i=sum(s['deck'][k]['y']<=c['y'] for k in me['tl']);act('play');act('gap',i);act('lock');assert 'only keep the card' in g.inner_text('#app') and g.locator('[data-act=who]').count()==(2 if names else 0)
-      g.evaluate("y=>{const e=document.getElementById('exact');e.value=y;e.dispatchEvent(new Event('input',{bubbles:true}))}",c['y'])
-      lo,hi=int(g.get_attribute('#exact','min')),int(g.get_attribute('#exact','max'))
-      if not right_year:
-        if lo==hi:right_year=True
-        else:act('step',1 if c['y']<hi else -1)
-      if names:
-        o=[q for q in s['players'] if q is not me];act('who',next(q['id'] for q in o if (q['id'] in c['o'])==right_name))
-      act('answer');g.wait_for_selector('.verdict');win=right_year and right_name;txt=g.inner_text('.verdict');assert ('Correct!' in txt)==win and ('Right spot, but the' in txt)==(not win),txt;assert g.locator('[data-act=steal]').count()==0 and 'Earned' not in g.inner_text('#app')
-      if not win:g.wait_for_timeout(700);g.screenshot(path='/tmp/h1.png')
-      act('next');assert next(len(q['tl']) for q in S()['players'] if q['id']==me['id'])==len(me['tl'])+win
-    act('askquit');act('quit')
-  if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
-  act('opt','steal');hard(True,[(True,True),(True,False),(False,True),(False,False)]);print('hard mode ok')
-  g.locator('[data-act=edit]').last.tap();act('remove');hard(False,[(True,True),(False,True)]) # two players: only the year is asked
-  print('two players ok')
-  # title and artist, typed: small mistakes are fine, and the table can overrule the rest
-  if not g.locator('[role=switch]').first.is_visible():t('#opts summary')
-  act('opt','exact');act('opt','song');act('begin');g.wait_for_selector('[data-act=play]')
-  def song(ti,ar,place=True):
-    s=S();me=s['players'][s['turn']];c=s['deck'][s['cur']];ys=[s['deck'][k]['y'] for k in me['tl']];i=sum(y<=c['y'] for y in ys)
-    if not place:i=next(j for j in range(len(ys)+1) if not((j==0 or ys[j-1]<=c['y']) and (j==len(ys) or c['y']<=ys[j])))
-    act('play');act('gap',i);act('lock');g.fill('#gt',ti(c));g.fill('#ga',ar(c));g.wait_for_timeout(50);assert g.evaluate("getComputedStyle(document.querySelector('.bar')).visibility")=='hidden';g.screenshot(path='/tmp/n1.png')
-    g.locator('#ga').press('Enter');g.wait_for_timeout(350);act('answer');g.wait_for_selector('.verdict');return me,c
-  size=lambda me:next(len(q['tl']) for q in S()['players'] if q['id']==me['id'])
-  me,c=song(lambda c:c['t'].lower().replace('tune','tnue'),lambda c:c['a'].upper());assert 'Correct!' in g.inner_text('h2') and not g.locator('[data-act=count]').count();act('next');assert size(me)==len(me['tl'])+1
-  me,c=song(lambda c:'something else',lambda c:'<b>x</b>');assert 'the title and the artist had to be right' in g.inner_text('.verdict') and g.locator('[data-act=count]').count()==2 and not g.locator('.notes b').count();g.wait_for_timeout(600);g.screenshot(path='/tmp/n2.png')
-  act('count','t');assert 'Not quite' in g.inner_text('h2');act('count','a');assert 'Correct!' in g.inner_text('h2');act('count','a');assert 'Not quite' in g.inner_text('h2');act('count','a');act('next');assert size(me)==len(me['tl'])+1
-  me,c=song(lambda c:'',lambda c:c['a']);assert 'the title had to be right' in g.inner_text('.verdict') and 'No title' in g.inner_text('#app') and not g.locator('[data-act=count]').count();act('next');assert size(me)==len(me['tl'])
-  me,c=song(lambda c:c['t'],lambda c:c['a'],False);assert 'It goes' in g.inner_text('.verdict');act('next');assert size(me)==len(me['tl'])
-  print('title and artist ok; errors',errs)
+  def stop():
+    if S()['screen']!='win':act('askquit')
+    act('quit')
+  def info():
+    s=S();me=s['players'][s['turn']];c=s['deck'][s['cur']];yy=lambda q:[s['deck'][k]['y'] for k in q['tl']];ok=lambda q,i:(i==0 or yy(q)[i-1]<=c['y']) and (i==len(q['tl']) or c['y']<=yy(q)[i])
+    spots=lambda q,want:next((i for i in range(len(q['tl'])+1) if ok(q,i)==want),None)
+    others=[q for q in s['players'] if q is not me];owner=next(q for q in others if q['id'] in c['o']);return s,me,c,spots,owner,next((q for q in others if q is not owner),None)
+  player=lambda q:next(x for x in S()['players'] if x['id']==q['id'])
+  def setyear(y):g.evaluate("y=>{const e=document.getElementById('exact');e.value=y;e.dispatchEvent(new Event('input',{bubbles:true}))}",y)
+  # the panel: three rule sets, and the ticks only show in hard mode
+  panel();assert g.locator('[role=radio]').count()==3 and g.locator('[role=checkbox]').count()==0;act('rules','hard');assert g.locator('[role=checkbox]').count()==3;act('opt','exact');assert S()['opt']['exact'];g.locator('#opts').scroll_into_view_if_needed();g.evaluate("document.querySelector('#opts').scrollIntoView()");g.screenshot(path='/tmp/o2.png');act('opt','steal');act('opt','steal');print('panel ok')
+  # easy, with steal
+  start('easy',steal=True);assert set(S()['steals'].values())=={2};seen=collections.Counter()
+  for _ in range(40):
+    if S()['screen']=='win' or all(seen[k] for k in ('stolen','failed','barred')):break
+    s,me,c,spots,owner,thief=info();good,bad=spots(me,True),spots(me,False);want='stolen' if not seen['stolen'] else 'failed' if not seen['failed'] else 'barred'
+    if bad is None and want!='failed':want='skip'
+    act('play');act('gap',good if want in('failed','skip') else bad);act('lock');before=S()['steals'];assert S()['screen']=='steal' and c['t'] not in g.inner_text('#app')
+    if want=='barred' and before[owner['id']]:act('steal',owner['id']);assert 'own playlist' in g.inner_text('.err') and S()['steals']==before
+    if want in('stolen','failed') and before[thief['id']]:act('steal',thief['id']);act('gap',spots(thief,True));act('lock')
+    else:act('finish')
+    g.wait_for_selector('.verdict')
+    if want=='stolen':assert 'stole it' in g.inner_text('h2') and S()['steals'][thief['id']]==before[thief['id']]-1
+    if want=='failed':assert 'Correct!' in g.inner_text('h2') and 'tried to steal' in g.inner_text('#app')
+    t(NEXT);assert len(player(me)['tl'])==len(me['tl'])+(want in('failed','skip')) and len(player(thief)['tl'])==len(thief['tl'])+(want=='stolen');seen[want]+=1
+  assert all(seen[k] for k in ('stolen','failed','barred')),seen;stop();print('steal ok')
+  # house rules: one play is (spot, title, artist, year)
+  def play(spot=True,title=True,artist=True,year=False,ti=None):
+    s,me,c,spots,owner,thief=info();act('play');act('gap',spots(me,spot));act('lock');t1,a1=ti or c['t'],c['a'];g.fill('#gt',t1 if title else 'no idea');g.fill('#ga',a1 if artist else 'nobody')
+    lo,hi=int(g.get_attribute('#exact','min')),int(g.get_attribute('#exact','max'));setyear(c['y'] if year else lo if c['y']!=lo else hi);g.evaluate('document.activeElement.blur()');g.wait_for_timeout(300);act('answer')
+    if S()['screen']=='steal':act('finish')
+    g.wait_for_selector('.verdict');return me,g.inner_text('.verdict'),lo==hi
+  start('house');assert S()['opt']['steal'];me,txt,_=play(title=False);n=len(me['tl']);assert 'Correct!' in txt and '1 card unbanked' in txt
+  act('more');assert S()['turn']==next(i for i,q in enumerate(S()['players']) if q['id']==me['id']) and len(player(me)['tl'])==n+1 and f'{n}+1/' in g.inner_text('.score') and '1 card at risk' in g.inner_text('#app')
+  g.tap('[data-act=play]');assert g.locator('.c.loose').count()==1 and g.locator('[data-act=gap]').count()==n+2;g.wait_for_timeout(600);g.screenshot(path='/tmp/k3.png');g.locator('.replay .mini').dispatch_event('click') # the unbanked card is part of the timeline
+  st=S()['steals'][me['id']];me2,txt,_=play(year=True);assert 'Perfect!' in txt and 'this card is safe' in txt and 'Earned a steal' in g.inner_text('#app');g.wait_for_timeout(700);g.screenshot(path='/tmp/k4.png');act('more');assert S()['steals'][me['id']]==st+1 and len(S()['loose'])==1
+  _,txt,_=play(artist=False);assert '2 cards unbanked' in txt;act('more');_,txt,_=play(title=False,artist=False);assert 'the title or the artist had to be right' in txt and 'All 2 unbanked cards are lost' in txt and g.locator('[data-act=count]').count()==2;g.wait_for_timeout(700);g.screenshot(path='/tmp/k5.png')
+  act('count','a');assert 'Correct!' in g.inner_text('h2');act('count','a');act('next');assert len(player(me)['tl'])==n+1 and S()['turn']!=next(i for i,q in enumerate(S()['players']) if q['id']==me['id']) # only the perfect card stayed
+  me,txt,_=play();act('more');play();act('bank');assert len(player(me)['tl'])==len(me['tl'])+2 and not S()['loose'];print('house rules and streaks ok');stop()
+  # a streak can win the game at once, and skipping someone banks what they had
+  act('target',5);start('easy',steal=False)
+  for i in range(4):
+    s,me,c,spots,_,_=info();act('play');act('gap',spots(me,True));act('lock');g.wait_for_selector('.verdict')
+    if i<3:act('more')
+  assert g.locator('[data-act=more]').count()==0 and 'See who won' in g.inner_text('.bar') and 'That makes 5 of 5' in g.inner_text('.verdict');act('bank');assert S()['screen']=='win' and f"{me['name']} wins" in g.inner_text('h1');stop();print('winning streak ok')
+  # hard mode: everything ticked has to be right, and nothing earns steals
+  act('target',10)
+  start('hard',exact=True,song=True,whose=True,steal=True)
+  for miss in (None,'year','title','owner'):
+    s,me,c,spots,owner,thief=info();act('play');act('gap',spots(me,True));act('lock');g.fill('#gt','zzz' if miss=='title' else c['t']);g.fill('#ga',c['a']);g.evaluate('document.activeElement.blur()');g.wait_for_timeout(300)
+    lo,hi=int(g.get_attribute('#exact','min')),int(g.get_attribute('#exact','max'));setyear(c['y'] if miss!='year' else lo if c['y']!=lo else hi)
+    if miss=='year' and lo==hi:miss=None
+    act('who',(thief if miss=='owner' else owner)['id']);act('answer');act('finish');g.wait_for_selector('.verdict');txt=g.inner_text('.verdict')
+    assert ('Correct!' in txt) if not miss else (f'the {miss} had to be right too' in txt),(miss,txt)
+    assert 'Earned' not in g.inner_text('#app');t(NEXT);assert len(player(me)['tl'])==len(me['tl'])+(not miss) and set(S()['steals'].values())=={2}
+  stop();print('hard mode ok')
+  # two players: no names and no stealing, the rest still works
+  g.locator('[data-act=edit]').last.tap();act('remove');panel();assert 'with 3 players or more' in g.inner_text('#opts');act('begin');g.wait_for_selector('[data-act=play]');act('play');g.locator('[data-act=gap]').first.tap();act('lock');assert g.locator('[data-act=who]').count()==0 and g.locator('#gt').count()==1;act('answer');g.wait_for_selector('.verdict')
+  print('two players ok; errors',errs)

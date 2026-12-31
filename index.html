@@ -70,6 +70,9 @@ body{transition:background .25s}body[data-v="1"]{--bg:#35c46f;--deep:#23a558}bod
 @keyframes fall{to{transform:translate(var(--x),105vh) rotate(900deg)}}@media(prefers-reduced-motion:reduce){.conf{display:none}}
 .how .opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font-weight:500;border-radius:0;padding:12px 0;border-top:2px solid #23113618}.box .opt.opt.opt{background:none}.opt b,.opt .small{display:block;line-height:1.35}
 .opt i{flex:none;width:52px;height:32px;border-radius:16px;background:#23113633;position:relative;transition:background .15s}.opt i::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}.opt[aria-checked=true] i{background:var(--ink)}.opt[aria-checked=true] i::after{transform:translateX(20px)}
+.c.loose{background:color-mix(in srgb,var(--h) 45%,transparent);outline:2.5px dashed var(--ink);outline-offset:-3px}
+.how .opt.sub{padding:9px 0 9px 24px;border-top:0}.opt.pick i,.opt.sub i{width:30px;height:30px;border-radius:50%;background:none;border:3px solid #23113655}.opt.sub i{border-radius:9px}.opt.pick i::after,.opt.sub i::after{display:none}
+.opt.pick[aria-checked=true] i{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 5px var(--card)}.opt.sub[aria-checked=true] i{border-color:var(--ink);background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l5 5 9-11'/%3E%3C/svg%3E") center/20px no-repeat}.how .more{margin-top:6px;border-top:4px solid var(--ink)}.how .more .opt:first-child{border-top:0}
 .ask{text-align:center}.ask output{display:block;font-size:64px;margin:8px 0}.step{display:flex;align-items:center;gap:12px}.step button{flex:none;width:52px;height:52px;padding:0;border-radius:50%;font-size:26px}
 input[type=range]{border:0;padding:0;background:none;accent-color:var(--me);height:44px;min-height:44px}
 .names{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}.names button:not(.x,.y){background:var(--c);color:#fff;min-height:56px;overflow-wrap:anywhere}.names small{display:block;font-weight:500;font-size:14px}.names button[aria-pressed=true]{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--ink)}
@@ -81,10 +84,10 @@ button.hot{background:var(--ink);color:#fff}
 <main id="app"><h1>Not my song</h1><p>Setting up the table…</p></main>
 <script>
 {
-const VERSION='24',UPDATED='31 Dec 2026, 11:56'; /* raise the number with every commit */
-const MAXP=6,COLORS={blue:'#2563eb',pink:'#d6307c',teal:'#0b7f77',purple:'#7c3aed',orange:'#c2410c',brown:'#6f4320'};
+const VERSION='25',UPDATED='31 Dec 2026, 12:22'; /* raise the number with every commit */
+const MAXP=6,START_STEALS=2,STEAL_MS=12000,COLORS={blue:'#2563eb',pink:'#d6307c',teal:'#0b7f77',purple:'#7c3aed',orange:'#c2410c',brown:'#6f4320'};
 const KEY='not-my-song-1',app=document.getElementById('app');
-const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',c:''},msg:'',rmsg:'',wake:'',dated:{},fixed:{},turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0,opt:{spread:true,steal:false,exact:false,whose:false,song:false},steals:{},ex:null,count:{},thief:null,tgap:null,passed:[],barred:[],opened:0});
+const fresh=()=>({screen:'setup',players:[],target:7,edit:null,draft:{name:'',url:'',c:''},msg:'',rmsg:'',wake:'',dated:{},fixed:{},turn:0,cur:null,gap:null,deck:{},used:[],asked:null,mode:'one',room:'',acks:{},errs:{},busy:{},n:0,opt:{rules:'easy',spread:true,steal:false,exact:true,whose:false,song:false},loose:[],run:0,steals:{},ex:null,count:{},thief:null,tgap:null,passed:[],barred:[],opened:0});
 let S=fresh();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
@@ -171,13 +174,13 @@ async function connect(secret,topics,onMsg,onUp){await lib('mqtt.min.js');
 /* main phone */
 let net=null,up=false,qr='';
 const local=p=>!p.cid,auto=()=>!!(signedIn()&&S.cur),invite=()=>HERE+'#'+S.room;
-const pub=k=>{const s=S.deck[k];return{t:s.t,a:s.a,y:s.y}};
+const pub=s=>({t:s.t,a:s.a,y:s.y,...(s.loose?{loose:1}:{})});
 function picture(){const on=S.screen!=='setup',v={at:S.at=Math.max(Date.now(),(S.at||0)+1),screen:S.screen,target:S.target,acks:S.acks,errs:S.errs,busy:S.busy,n:S.n,opt:S.opt,
-  players:S.players.map(p=>({id:p.id,cid:p.cid||null,c:p.c,name:p.name,songs:p.songs.length,tl:on?p.tl.map(pub):[]}))};
-  if(on&&S.cur){v.turn=me().id;v.auto=auto();v.told=!!me().told;v.locking=locking;v.msg=S.wake?'Spotify is asleep on the main phone. Wake it there and the song will play.':S.msg}
+  players:S.players.map(p=>({id:p.id,cid:p.cid||null,c:p.c,name:p.name,songs:p.songs.length,loose:on&&p===me()?S.loose.length:0,tl:on?cards(p).map(pub):[]}))};
+  if(on&&S.cur){v.turn=me().id;v.auto=auto();v.told=!!me().told;v.run=S.run;v.locking=locking;v.msg=S.wake?'Spotify is asleep on the main phone. Wake it there and the song will play.':S.msg}
   if(S.screen==='extra')v.ask=asks();
   if(S.screen==='steal'){v.gap=S.gap;v.thief=S.thief;v.can=canSteal().map(p=>p.id);v.steals=S.steals;v.barred=S.barred}
-  if(S.screen==='reveal'){const c=S.deck[S.cur],j=judge();v.gap=S.gap;v.tgap=S.tgap;v.ok=j.ok;v.card={...pub(S.cur),u:c.u};v.from=owners(c);v.thief=j.thief?.id;v.stolen=j.stolen;v.notes=notes(j);v.placed=j.placed;v.appeal=j.appeal;v.miss=missLine(j,me().tl.map(k=>S.deck[k]),c)}
+  if(S.screen==='reveal'){const c=S.deck[S.cur],j=judge();v.gap=S.gap;v.tgap=S.tgap;v.ok=j.ok;v.card={...pub(c),u:c.u};v.from=owners(c);v.thief=j.thief?.id;v.stolen=j.stolen;v.notes=notes(j);v.placed=j.placed;v.appeal=j.appeal;v.miss=missLine(j,cards(me()),c);v.perfect=j.perfect;v.lost=lost(S.loose.length)}
   return v}
 let pushing=0;const push=()=>{if(net&&!pushing)pushing=setTimeout(()=>{pushing=0;net?.send('state',picture(),true)},40)};
 async function openRoom(secret){await lib('qrcode.js');
@@ -201,7 +204,7 @@ async function onTap(m){if(!m||typeof m.cid!=='string'||!(m.id>(S.acks[m.cid]||0
   else if(m.act==='answer'&&S.screen==='extra'){S.ex={y:+m.y||0,who:S.players.some(q=>q.id===m.who&&q!==p)?m.who:null,t:String(m.t||'').slice(0,80),a:String(m.a||'').slice(0,80)};A.answer()}
   else if(m.act==='count'&&S.screen==='reveal'&&(m.f==='t'||m.f==='a'))A.count(m.f);
   else if(m.act==='fix'&&S.screen==='reveal')fixYear(+m.y);
-  else if(m.act==='next'&&S.screen==='reveal')A.next();
+  else if((m.act==='next'||m.act==='bank'||m.act==='more')&&S.screen==='reveal')A[m.act]();
   else draw()}
 async function join(m,old){const name=String(m.name||'').trim().slice(0,20),id=(/playlist[/:]([A-Za-z0-9]{22})/.exec(m.url)||[])[1],bad=e=>{delete S.busy[m.cid];S.errs[m.cid]=e;draw()};
   delete S.errs[m.cid];
@@ -239,17 +242,21 @@ function tell(act,more={}){G.q.push({cid:G.cid,id:Math.max(Date.now(),(G.last||0
 const page=()=>{const a=G.q.filter(m=>m.act==='play'||m.act==='back').at(-1)?.act;return a==='play'?'place':a==='back'?'dj':G.v.screen};
 const waiting=a=>G.q.some(m=>m.act===a);
 const logo=big=>`<h1 class="logo${big?' big':''}" aria-label="Not my song"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="#231136"></circle><path d="M15.3 85.4 A86 86 0 0 1 85.4 15.3" fill="none" stroke="#2f6bff" stroke-width="7" stroke-linecap="round"></path><path d="M184.7 114.6 A86 86 0 0 1 114.6 184.7" fill="none" stroke="#2f6bff" stroke-width="7" stroke-linecap="round"></path><path d="M27.1 87.4 A74 74 0 0 1 87.4 27.1" fill="none" stroke="#2f6bff" stroke-width="7" stroke-linecap="round"></path><path d="M172.9 112.6 A74 74 0 0 1 112.6 172.9" fill="none" stroke="#2f6bff" stroke-width="7" stroke-linecap="round"></path><circle cx="100" cy="100" r="62" fill="#e3342b"></circle><ellipse cx="79" cy="90" rx="18" ry="22" fill="#fffaf0"></ellipse><circle cx="86" cy="93" r="9.5" fill="#231136"></circle><ellipse cx="121" cy="90" rx="18" ry="22" fill="#fffaf0"></ellipse><circle cx="128" cy="93" r="9.5" fill="#231136"></circle><path d="M84 133 Q102 137 118 127" fill="none" stroke="#231136" stroke-width="7" stroke-linecap="round"></path></svg><span aria-hidden="true">${big?'Not<br>my<br>song':'Not my song'}</span></h1>`;
-const howto=()=>{const o=G?G.v.opt||{}:S.opt;return`<details class="box how"><summary>How to play</summary><ol><li>Everyone starts with one card on their timeline.</li><li>On your turn, tap the record to hear a mystery song. It won’t be one of yours, unless everyone has it. No song comes up twice.</li><li>Is it older or newer than the cards on your timeline? Tap the spot where it belongs. Oldest is at the top.</li><li>Lock it in. Get it right and you keep the card. Get it wrong and it’s gone.</li>${extras(o,(G?G.v:S).players.length)}<li>The first to collect enough cards wins.</li></ol></details>`};
-const guessPays=st=>st?'Get it right too and you earn a steal.':'Hard mode: get it right too, or you lose the card.';
-const OPTS=[['spread','Spread out the years',()=>'Mixes eras, so a playlist of only new songs doesn’t take over.'],['exact','Guess the exact year',guessPays],['whose','Guess whose song it is',guessPays],['song','Guess the title and artist',st=>guessPays(st).replace('Get it','Get both').replace('get it','get both')+' Small spelling mistakes are fine.'],
-  ['steal','Steal',()=>`Think someone is wrong? Put the song on your own timeline. Everyone starts with ${START_STEALS} steals.`]];
-const extras=(o,n)=>{const st=o.steal&&n>2,g=listed([o.exact&&'the exact year',o.whose&&n>2&&'whose song it is',o.song&&'the title and artist'].filter(Boolean));
-  return(g?`<li>After locking in, also guess ${g}. ${st?'Each right guess earns a steal, if the spot was right too.':'You only keep the card if everything is right.'}</li>`:'')+(st?`<li>Think someone is wrong? Steal the song before the answer: place it on your own timeline. It’s yours if they’re wrong and you’re right. You start with ${START_STEALS} steals, and you can’t steal a song from your own playlist.</li>`:'')};
+const howto=()=>{const o=G?G.v.opt||{}:S.opt;return`<details class="box how"><summary>How to play</summary><ol><li>Everyone starts with one card on their timeline.</li><li>On your turn, tap the record to hear a mystery song. It won’t be one of yours, unless everyone has it. No song comes up twice.</li><li>Is it older or newer than the cards on your timeline? Tap the spot where it belongs. Oldest is at the top.</li><li>Lock it in. Get it wrong and the card is gone.</li><li>Got it right? Bank it and end your turn, or keep going with another song. Miss, and you lose every card you haven’t banked.</li>${extras(o,(G?G.v:S).players.length)}<li>The first to collect enough cards wins.</li></ol></details>`};
+const RULES=[['easy','Easy','Just find the right spot.'],['house','House rules','Find the spot, and name the title or the artist. Get those and the exact year all right, and the card is safe and earns you a steal.'],['hard','Hard mode','Find the spot, and get everything you tick here right too.']];
+const TICKS=[['exact','The exact year'],['song','The title and artist'],['whose','Whose song it is']];
+const EXTRAS=[['steal','Steal',`Think someone is wrong? Put the song on your own timeline. Everyone starts with ${START_STEALS} steals.`],['spread','Spread out the years','Mixes eras, so a playlist of only new songs doesn’t take over.']];
+const settings=()=>{const o=S.opt,few=S.players.length<3,tick=(role,on,act,id,t,d,cls='')=>`<button class="opt ${cls}" role="${role}" aria-checked="${!!on}" data-act="${act}" data-id="${id}"><span class="grow"><b>${t}</b>${d?`<span class="small">${d}</span>`:''}</span><i aria-hidden="true"></i></button>`;
+  return`<details class="box how" id="opts"><summary>Game settings</summary><div role="radiogroup" aria-label="Rules">${RULES.map(([k,t,d])=>tick('radio',o.rules===k,'rules',k,t,d,'pick')+(k==='hard'&&o.rules==='hard'?TICKS.map(([k,t])=>tick('checkbox',o[k],'opt',k,t,'','sub')).join(''):'')).join('')}</div>
+  <div class="more">${EXTRAS.map(([k,t,d])=>tick('switch',o[k],'opt',k,t,d)).join('')}</div>${few&&(o.steal||o.rules==='hard'&&o.whose)?`<p class="small">${[o.steal&&'Steal',o.rules==='hard'&&o.whose&&'“Whose song it is”'].filter(Boolean).join(' and ')} only work${o.steal&&o.rules==='hard'&&o.whose?'':'s'} with 3 players or more. With two, every song is the other one’s.</p>`:''}</details>`};
+const extras=(o,n)=>{const st=o.steal&&n>2,g=o.rules==='hard'?listed([o.exact&&'the exact year',o.song&&'the title and artist',o.whose&&n>2&&'whose song it is'].filter(Boolean)):'';
+  return(o.rules==='house'?`<li>After locking in, also give the title, the artist and the exact year. You keep the card if the title or the artist is right. If everything is right, the card is safe at once${st?' and you earn a steal':''}.</li>`:g?`<li>After locking in, also give ${g}. You only keep the card if it’s all right.</li>`:'')
+  +(st?`<li>Think someone is wrong? Steal the song before the answer: place it on your own timeline. It’s yours if they’re wrong and you’re right. You start with ${START_STEALS} steals, and you can’t steal a song from your own playlist.</li>`:'')};
 const between=(tl,g)=>{const a=tl[g-1]?.y,b=tl[g]?.y;return!a?'before '+b:!b?'after '+a:a===b?'next to '+a:`between ${a} and ${b}`};
 /* the two extra guesses, between locking in and the answer */
 const guessForm=(ask,x,others,d)=>`${ask.exact?`<div class="box ask"><h2>Which year exactly?</h2><output class="yr" id="exactn">${x.y}</output><div class="step"><button ${d}="step" data-id="-1" aria-label="One year earlier">−</button><input type="range" id="exact" min="${ask.lo}" max="${ask.hi}" value="${x.y}" aria-label="Exact year"><button ${d}="step" data-id="1" aria-label="One year later">+</button></div></div>`:''}
   ${ask.whose?`<div class="box ask"><h2>Whose song is it?</h2><div class="names">${others.map(p=>`<button ${d}="who" data-id="${p.id}" aria-pressed="${x.who===p.id}" style="--c:${paintOf(p)}">${esc(p.name)}</button>`).join('')}</div></div>`:''}
-  ${ask.song?`<div class="box ask"><h2>What’s the song?</h2>${[['gt','Title',x.t],['ga','Artist',x.a]].map(([id,l,v])=>`<label for="${id}">${l}</label><input id="${id}" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(v||'')}">`).join('')}<p class="small">Small spelling mistakes are fine.</p></div>`:''}<p style="text-align:center">${ask.hard?`You only keep the card if ${ask.song||ask.exact&&ask.whose?'these are':'this is'} right too.`:'Right guesses earn a steal, if the spot is right too.'}</p>`;
+  ${ask.song?`<div class="box ask"><h2>What’s the song?</h2>${[['gt','Title',x.t],['ga','Artist',x.a]].map(([id,l,v])=>`<label for="${id}">${l}</label><input id="${id}" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(v||'')}">`).join('')}<p class="small">Small spelling mistakes are fine.</p></div>`:''}<p style="text-align:center">${ask.house?`Get the title or the artist right to keep the card. Get everything right, and the card is safe${ask.pays?' and you earn a steal':''}.`:`You only keep the card if ${ask.song||ask.exact&&ask.whose?'these are':'this is'} right too.`}</p>`;
 const guessBar=(ask,x,d)=>`<div class="bar"><div>${ask.whose&&!x.who?'<div class="next">Tap a name</div>':`<button class="main" ${d}="answer">Lock in the guess</button>`}</div></div>`;
 const setYear=y=>{const x=G?G.ex:S.ex,e=document.getElementById('exact');if(!x||!e)return;x.y=Math.min(+e.max,Math.max(+e.min,y));e.value=x.y;document.getElementById('exactn').textContent=x.y;if(!G)save()};
 const left=n=>n===1?'1 steal left':n+' steals left',clock=t=>`<div class="clock" aria-hidden="true"><i style="animation-duration:${STEAL_MS}ms;animation-delay:${t-Date.now()}ms"></i></div>`;
@@ -259,6 +266,7 @@ const notes=j=>{const a=[];if(j.said!==null)a.push([j.exact,j.exact?`${j.said} i
 const noteList=a=>a?.length?`<div class="notes">${a.map(([y,t])=>`<span class="${y?'yes':''}">${esc(t)}</span>`).join('')}</div>`:'';
 const appeals=(a,d)=>(a||[]).map(x=>`<div class="appeal"><span class="grow">${x.on?`You counted “${esc(x.said)}”.`:`Close enough? “${esc(x.said)}”`}</span><button ${d}="count" data-id="${x.f}">${x.on?'Undo':'Count it'}</button></div>`).join('');
 const version=()=>`<p class="small" style="text-align:center;margin-top:6px">Version ${VERSION}, updated ${UPDATED}</p>`;
+const streak=n=>n?`${n===1?'1 card':n+' cards'} at risk. Miss, and ${n===1?'it’s':'they’re all'} gone. `:'Nothing at risk yet. ';
 const spin='<div class="mini" role="img" aria-label="Song playing"></div>';
 /* while placing, the record is the way back to the full record page: play again or swap */
 const replay=d=>`<div class="replay"><button class="mini" ${d}="back" aria-label="Back to the record, to play again or swap the song"></button><p class="small">Tap the record to replay or swap</p></div>`;
@@ -290,15 +298,15 @@ function gview(){const v=G.v;
     return bar+away+`<h2>${my?'Will anyone steal it?':may?'Want to steal it?':'Any stealers?'}</h2>${my?`<p>You said it goes <b>${between(cur.tl,v.gap)}</b>. The answer comes in a moment.</p>`:says}${clock(G.opened)}
       ${v.barred.includes(mine.id)?'<p>It’s from your own playlist, so you can’t steal it. Don’t give it away!</p>':may?`<p>Think that’s wrong? Put it on your own timeline. You have ${left(v.steals[mine.id])}.</p><div class="row"><button class="grow hot" data-g="steal">Steal it</button><button class="grow" data-g="pass">No thanks</button></div>`:my?'':'<p>Waiting for the others.</p>'}`+(my?'':stack(mine.tl))}
   if(v.screen==='reveal'){const t=cur.tl,j=v.stolen,good=steal?j:my?v.ok:v.ok||j,own=j&&!my?thief:cur,at=j&&!my?v.tgap:v.placed?v.gap:spot(t,v.card);
-    const line=v.ok?`${my?'You keep':esc(cur.name)+' keeps'} the card: ${t.length+1} of ${v.target}.`:j?`${steal?'You get':esc(thief.name)+' gets'} the card: ${thief.tl.length+1} of ${v.target}.`:v.miss;
-    const title=steal?(j?'Stolen!':v.ok?'They were right':'Not quite'):j?(my?'Stolen from you!':`${esc(thief.name)} stole it!`):my?(v.ok?'Correct!':'Not quite'):v.ok?'Got it!':'Missed it';
-    const h=bar+away+verdict(good,title,v.card,`${line} From ${esc(v.from)}’s playlist.`,v.n,own.tl,at)+(my?appeals(v.appeal,'data-g'):'')+noteList(v.notes);
+    const line=v.ok?okLine(t.length+1,v.target,cur.loose,v.perfect):j?`${steal?'You get':esc(thief.name)+' gets'} the card: ${thief.tl.length+1} of ${v.target}.${my?v.lost:''}`:v.miss;
+    const title=steal?(j?'Stolen!':v.ok?'They were right':'Not quite'):j?(my?'Stolen from you!':`${esc(thief.name)} stole it!`):v.perfect?'Perfect!':my?(v.ok?'Correct!':'Not quite'):v.ok?'Got it!':'Missed it';
+    const h=bar+away+verdict(good,title,v.card,`${my||!v.ok?line:''} From ${esc(v.from)}’s playlist.`,v.n,own.tl,at)+(my?appeals(v.appeal,'data-g'):'')+noteList(v.notes);
     if(!my)return h+stack(mine.tl);
-    const most=Math.max(v.ok?t.length+1:0,j?thief.tl.length+1:0);
-    return h+wrongYear(v.card.y,'data-g')+`<div class="bar"><div><button class="main" data-g="next" ${waiting('next')?'disabled':''}>${most>=v.target?'See who won':'Next turn'}</button></div></div>`}
+    const busy=waiting('next')||waiting('bank')||waiting('more')?'disabled':'';
+    return h+wrongYear(v.card.y,'data-g')+(v.ok?okBar(t.length+1,v.target,cur.loose,v.perfect,'data-g',busy):`<div class="bar"><div><button class="main" data-g="next" ${busy}>${j&&thief.tl.length+1>=v.target?'See who won':'Next turn'}</button></div></div>`)}
   if(!my)return bar+away+`<h2>${who(cur)} is up</h2><p>${v.screen==='place'?'They’re choosing where it goes. Know it? Keep a straight face.':'They’re about to play the song.'}</p>${v.screen==='place'?spin:''}`+stack(mine.tl);
   if(page()==='dj'){if(!v.auto)return bar+away+`<h2>${who(mine)} it’s your turn</h2><p>Spotify got disconnected. Connect it again on the main phone.</p>`+stack(mine.tl);
-    return bar+away+`<h2>${who(mine)} it’s your turn</h2>${v.told?'':'<p>Tap the record. The song plays from the main phone.</p>'}${err(v.msg)}<button class="disc" data-g="play" aria-label="Play the mystery song"><span>Play</span></button><div style="text-align:center"><button class="link small" data-g="swap">Swap song</button></div>`+stack(mine.tl)}
+    return bar+away+`<h2>${who(mine)} it’s your turn</h2>${v.run?`<p>${streak(mine.loose)}</p>`:''}${v.told?'':'<p>Tap the record. The song plays from the main phone.</p>'}${err(v.msg)}<button class="disc" data-g="play" aria-label="Play the mystery song"><span>Play</span></button><div style="text-align:center"><button class="link small" data-g="swap">Swap song</button></div>`+stack(mine.tl)}
   if(waiting('lock')||v.locking)return bar+away+'<h2>Locked in…</h2>'+spin;
   return bar+away+`<h2>${who(mine)} it’s your turn</h2>${replay('data-g')}${err(v.msg)}`
     +gaps(mine.tl,G.gap,'data-g')+`<div class="bar"><div>${G.gap===null?'<div class="next">Tap where the song goes</div>':'<button class="main" data-g="lock">Lock it in</button>'}</div></div>`}
@@ -306,7 +314,7 @@ let gscreen='';function gdraw(){G.wasStale=stale();const k=G.v?G.v.screen+G.v.n+
 const gpick=()=>{const v=G.v,m=v.players.find(p=>p.cid===G.cid);return G.c&&!v.players.some(p=>p!==m&&p.c===G.c)?G.c:m?.c||freeColor(v.players,m)||''};
 const GA={paste(){return pasted('gurl',(u,e)=>{if(u)G.url=u;if(e)G.v.errs[G.cid]=e;else delete G.v.errs[G.cid];gsave();gdraw()})},color(c){G.c=c;gsave();gdraw()},join(){closeKeyboard();G.edit=false;if(!G.name.trim()||!G.url.trim()){G.v.errs[G.cid]=G.name.trim()?'Paste your playlist link.':'Add your name first.';return gdraw()}tell('join',{name:G.name,url:G.url,c:gpick()})},
   edit(){G.edit=true;gdraw()},play(){tell('play')},back(){tell('back')},swap(){G.gap=null;tell('swap')},gap(i){G.gap=+i;gdraw()},
-  lock(){if(G.gap!==null)tell(G.v.screen==='steal'?'tlock':'lock',{gap:G.gap})},steal(){tell('steal')},pass(){tell('pass')},step(d){setYear(G.ex.y+ +d)},who(id){G.ex.who=id;gdraw()},answer(){closeKeyboard();tell('answer',G.ex)},count(f){tell('count',{f})},next(){tell('next')},fix(){closeKeyboard();const y=+document.getElementById('year').value;if(okYear(y))tell('fix',{y})}};
+  lock(){if(G.gap!==null)tell(G.v.screen==='steal'?'tlock':'lock',{gap:G.gap})},steal(){tell('steal')},pass(){tell('pass')},step(d){setYear(G.ex.y+ +d)},who(id){G.ex.who=id;gdraw()},answer(){closeKeyboard();tell('answer',G.ex)},count(f){tell('count',{f})},next(){tell('next')},bank(){tell('bank')},more(){tell('more')},fix(){closeKeyboard();const y=+document.getElementById('year').value;if(okYear(y))tell('fix',{y})}};
 
 /* ---- game rules ---- */
 /* the same song can sit under several Spotify IDs, so match on title and first artist, ignoring notes about the version (but not "Part 2") */
@@ -343,9 +351,12 @@ function deal(p){ /* pick a friend first, then a song, so a huge playlist can't 
 const draw1=(list,weight)=>{const w=list.map(weight);let x=Math.random()*w.reduce((a,b)=>a+b,0);return list[w.findIndex(v=>(x-=v)<0)]??list.at(-1)};
 const me=()=>S.players[S.turn],yr=k=>S.deck[k].y;
 const fits=(t,g)=>{const y=yr(S.cur);return(g===0||yr(t[g-1])<=y)&&(g===t.length||y<=yr(t[g]))},right=()=>fits(me().tl,S.gap);
-/* Steal and the two extra guesses. With Steal on, a right guess earns a steal. With Steal off it is hard mode: the guess must be right to keep the card.
+/* Three rule sets. easy: only the spot. house: the spot plus title or artist, and a perfect answer (year, title and artist too) makes the card safe and earns a steal.
+   hard: whatever the host ticked has to be right as well.
    With two players every song belongs to the other one, so there is nothing to steal and no name to guess. */
-const START_STEALS=2,STEAL_MS=12000,byId=id=>S.players.find(p=>p.id===id),on=o=>!!S.opt[o]&&(o==='spread'||o==='exact'||o==='song'||S.players.length>2),hard=()=>!on('steal');
+const byId=id=>S.players.find(p=>p.id===id),house=()=>S.opt.rules==='house',hard=()=>S.opt.rules==='hard';
+const on=o=>o==='steal'?S.opt.steal&&S.players.length>2:house()?o==='exact'||o==='song':hard()&&!!S.opt[o]&&(o!=='whose'||S.players.length>2);
+const cards=p=>p.tl.map(k=>({...S.deck[k],loose:p===me()&&S.loose.includes(k)}));
 const isOwner=id=>{const o=S.deck[S.cur].o;return o.includes(id)&&!S.players.every(p=>o.includes(p.id))};
 const canSteal=()=>on('steal')?S.players.filter(p=>p!==me()&&S.steals[p.id]>0&&!S.passed.includes(p.id)):[];
 /* everything the result shows; worked out fresh each time, so fixing a wrong year judges it all again */
@@ -360,23 +371,31 @@ const isArtist=(said,a)=>[a,...a.split(', ')].some(x=>near(said,x));
 const listed=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 function judge(){const placed=right(),c=S.deck[S.cur],x=S.ex,E=!!x&&on('exact'),W=!!x&&on('whose'),N=!!x&&on('song'),exact=E&&x.y===c.y,whose=W&&c.o.includes(x.who);
   const title=N&&(!!S.count.t||isTitle(x.t,c.t)),artist=N&&(!!S.count.a||isArtist(x.a,c.a));
-  const missed=[E&&!exact&&'the year',W&&!whose&&'the owner',N&&!title&&'the title',N&&!artist&&'the artist'].filter(Boolean),ok=placed&&!(hard()&&missed.length),thief=byId(S.thief),stolen=!!thief&&!ok&&S.tgap!==null&&fits(thief.tl,S.tgap);
+  const missed=house()?(title||artist?[]:['the title or the artist']):[E&&!exact&&'the year',W&&!whose&&'the owner',N&&!title&&'the title',N&&!artist&&'the artist'].filter(Boolean);
+  const ok=placed&&!missed.length,perfect=house()&&ok&&exact&&title&&artist,thief=byId(S.thief),stolen=!!thief&&!ok&&S.tgap!==null&&fits(thief.tl,S.tgap);
   /* the table can overrule the spelling, where it makes a difference */
-  const appeal=N&&placed?[['t',x.t,title],['a',x.a,artist]].filter(([f,said,ok])=>said&&(!ok||S.count[f])).map(([f,said])=>({f,said,on:!!S.count[f]})):[];
-  return{ok,placed,missed,thief,stolen,exact,whose,appeal,song:N?{t:[title,x.t],a:[artist,x.a]}:null,earned:ok&&!hard()?exact+whose+(title&&artist):0,said:E?x.y:null,who:W?byId(x.who)?.name||'':null}}
-const missLine=(j,tl,c)=>j.placed?`Right spot, but ${listed(j.missed)} had to be right too. The card is discarded.`:`It goes ${goes(tl,c)}. The card is discarded.`;
+  const appeal=N&&placed&&(hard()||exact||S.count.t||S.count.a||!(title||artist))?[['t',x.t,title],['a',x.a,artist]].filter(([f,said,ok])=>said&&(!ok||S.count[f])).map(([f,said])=>({f,said,on:!!S.count[f]})):[];
+  return{ok,placed,missed,perfect,thief,stolen,exact,whose,appeal,song:N?{t:[title,x.t],a:[artist,x.a]}:null,earned:perfect&&on('steal')?1:0,said:E?x.y:null,who:W?byId(x.who)?.name||'':null}}
+const lost=n=>n?` ${n===1?'The unbanked card is':`All ${n} unbanked cards are`} lost too.`:'';
+const missLine=(j,tl,c)=>(j.placed?`Right spot, but ${listed(j.missed)} had to be right too. The card is discarded.`:`It goes ${goes(tl,c)}. The card is discarded.`)+lost(S.loose.length);
+/* after a right answer: bank everything and end the turn, or risk the unbanked cards for one more song */
+const riskOf=(loose,perfect)=>loose+(perfect?0:1);
+const okLine=(total,target,loose,perfect)=>{const n=riskOf(loose,perfect);return total>=target?`That makes ${total} of ${target}!`:perfect?`Perfect, so this card is safe.${loose?` ${loose===1?'The other one isn’t':`The other ${loose} aren’t`} banked yet.`:''}`:`${n===1?'1 card':n+' cards'} unbanked. Bank ${n===1?'it':'them'}, or risk ${n===1?'it':'them all'} on another song.`};
+const okBar=(total,target,loose,perfect,d,busy='')=>total>=target?`<div class="bar"><div><button class="main" ${d}="bank" ${busy}>See who won</button></div></div>`
+  :`<div class="bar"><div class="row"><button class="grow" ${d}="bank" ${busy}>${riskOf(loose,perfect)?'Bank it':'End turn'}</button><button class="grow" ${d}="more" ${busy}>Keep going</button></div></div>`;
 const limits=(t,g)=>{const now=new Date().getFullYear(),a=t[g-1]&&yr(t[g-1]),b=t[g]&&yr(t[g]),lo=a??Math.max(1900,b-50),hi=b??Math.max(now,a);return{lo,hi}};
 /* what still stops the game: a short line for the bottom bar, and more detail where it helps */
 function problem(){const n=S.players.length;if(n<2)return{say:n?'You need 1 more player':'You need 2 players to start'};const D=buildDeck();
   const p=S.players.find(p=>others(D,p.id).length<S.target);return p?{say:'Not enough songs yet',why:`${p.name} needs at least ${S.target} songs from the others’ playlists. Use longer playlists or play to fewer cards.`}:null}
-function begin(){S.deck=buildDeck();S.used=[];S.steals={};S.players.forEach(p=>p.tl=[]);
+function begin(){S.loose=[];S.deck=buildDeck();S.used=[];S.steals={};S.players.forEach(p=>p.tl=[]);
   S.players.forEach(p=>{const k=deal(p);if(k)p.tl.push(k);S.steals[p.id]=START_STEALS});S.turn=-1;advance()}
-function advance(){S.n++;const n=S.players.length;S.gap=null;S.cur=null;S.ex=S.thief=S.tgap=null;S.passed=[];S.barred=[];S.count={};
+function clearTurn(){S.n++;S.gap=S.cur=S.ex=S.thief=S.tgap=null;S.passed=[];S.barred=[];S.count={}}
+function advance(){clearTurn();S.loose=[];S.run=0;const n=S.players.length;
   for(let i=1;i<=n;i++){const t=(S.turn+i+n)%n,k=S.players[t].tl.length?deal(S.players[t]):null;if(k){S.turn=t;S.cur=k;S.screen='dj';return}}
   S.screen='win'}
 
 /* ---- screens ---- */
-const face=(s,cls='')=>`<div class="c ${cls}" ${cls==='bad'?'':`style="background:${hue(+s.y)}"`}><span class="yr">${esc(s.y)}</span><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></div>`;
+const face=(s,cls='')=>`<div class="c ${cls}${s.loose?' loose':''}" ${s.loose?`style="--h:${hue(+s.y)}" title="Not banked yet"`:cls==='bad'?'':`style="background:${hue(+s.y)}"`}><span class="yr">${esc(s.y)}</span><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></div>`;
 const card=(k,cls)=>face(S.deck[k],cls);
 const owners=c=>S.players.length>1&&S.players.every(p=>c.o.includes(p.id))?'everyone':S.players.filter(p=>c.o.includes(p.id)).map(p=>p.name).join(' and ');
 const okYear=y=>y>=1900&&y<=new Date().getFullYear()+1;
@@ -390,7 +409,8 @@ const winners=(ps,target)=>{const r=[...ps].sort((a,b)=>b.tl.length-a.tl.length)
   <h2>The winning timeline</h2>${top[0].tl.map(s=>`<div class="slot">${face(s)}</div>`).join('')}`};
 const paintOf=p=>COLORS[p?.c]||'#231136',freeColor=(ps,not)=>Object.keys(COLORS).find(c=>!ps.some(p=>p!==not&&p.c===c));
 const who=p=>`<span class="who" style="background:${paintOf(p)}">${esc(p.name)}</span>`,dot=p=>`<span class="dot" style="background:${paintOf(p)}"></span>`;
-const chips=(ps,cur,target)=>`<div class="score">${ps.map(p=>`<span class="${p===cur?'on':''}" role="img" aria-label="${esc(p.name)}, ${p.tl.length} of ${target} cards${p===cur?', playing now':''}" style="background:${paintOf(p)}">${p===cur?`<b>${esc(p.name)}</b> ${p.tl.length}/${target}`:`${esc([...p.name][0].toUpperCase())} ${p.tl.length}`}</span>`).join('')}</div>`;
+const loose=p=>G?p.loose||0:p===me()?S.loose.length:0;
+const chips=(ps,cur,target)=>`<div class="score">${ps.map(p=>`<span class="${p===cur?'on':''}" role="img" aria-label="${esc(p.name)}, ${p.tl.length} of ${target} cards${p===cur?', playing now':''}" style="background:${paintOf(p)}">${p===cur?`<b>${esc(p.name)}</b> ${loose(p)?`${p.tl.length-loose(p)}+${loose(p)}`:p.tl.length}/${target}`:`${esc([...p.name][0].toUpperCase())} ${p.tl.length}`}</span>`).join('')}</div>`;
 const swatches=(ps,mine,sel,d)=>{const taken=c=>ps.some(p=>p!==mine&&p.c===c);
   return`<label id="cl">Colour</label><div class="sw" role="group" aria-labelledby="cl">${Object.keys(COLORS).map(c=>`<button type="button" ${d}="color" data-id="${c}" style="--c:${COLORS[c]}" aria-label="${c}${taken(c)?', taken':''}" aria-pressed="${sel===c}" ${taken(c)?'disabled':''}>${sel===c?'<svg viewBox="0 0 24 24" width="24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>':''}</button>`).join('')}</div>`};
 /* the big right-or-wrong moment */
@@ -429,7 +449,7 @@ const pick=old=>{const c=S.draft.c;return c&&!S.players.some(p=>p!==old&&p.c===c
 const room=()=>`${S.rmsg?`<p class="err" role="alert">${esc(S.rmsg)}</p>`:''}`+(S.room&&qr?`<p>Friends scan this to join. Keep the game open on this phone and connect it to your speaker.</p><div class="qr">${qr}</div>
   <p class="small" role="status" style="text-align:center">${up?'Ready for people to join.':'Connecting…'}${Object.keys(S.busy).length?' Loading a playlist…':''}</p><button style="width:100%" data-act="copylink">Copy link instead</button>`
   :S.opening||S.room?'<p role="status">Getting your code ready…</p>':'<button style="width:100%" data-act="invite">Get the code</button>');
-const mineHere=()=>S.players.filter(local).map(p=>stack(p.tl.map(k=>S.deck[k]),esc(p.name)+'’s timeline')).join('');
+const mineHere=()=>S.players.filter(local).map(p=>stack(cards(p),esc(p.name)+'’s timeline')).join('');
 const watch=()=>score()+`<h2>${who(me())} is up</h2><p>${S.screen==='place'?'They’re choosing on their own phone.':'Waiting for them to tap the record on their phone.'} Keep this page open so the music keeps coming.</p>${up?'':'<p class="err" role="status">Reconnecting to the other phones…</p>'}
   ${S.screen==='place'?spin:''}${S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}
   <div style="text-align:center">${S.screen==='place'&&auto()?'<button data-act="again">Start the song again</button><br>':''}<button class="link small" data-act="skip">Skip their turn</button></div>`+mineHere()+foot()+(signedIn()?'':connectBar());
@@ -440,7 +460,7 @@ const answerBtn=t=>`<button class="main" data-act="finish" ${locking?'disabled':
 /* other phones get a few seconds to decide; around one phone people just talk, so nothing is timed */
 const timed=()=>!S.thief&&(!local(me())||canSteal().some(p=>!local(p)));let stealTimer=0;
 function arm(){clearTimeout(stealTimer);if(S.screen==='steal'&&timed()){const n=S.n;stealTimer=setTimeout(()=>{if(S.screen==='steal'&&S.n===n&&!S.thief)A.finish()},Math.max(0,S.opened+STEAL_MS-Date.now()))}}
-const asks=()=>{const{lo,hi}=limits(me().tl,S.gap);return{exact:on('exact'),whose:on('whose'),song:on('song'),hard:hard(),lo,hi,y:Math.round((lo+hi)/2)}};
+const asks=()=>{const{lo,hi}=limits(me().tl,S.gap);return{exact:on('exact'),whose:on('whose'),song:on('song'),house:house(),pays:on('steal'),lo,hi,y:Math.round((lo+hi)/2)}};
 const V={
 wake(){app.style.removeProperty('--me');return`<h1>Spotify is asleep</h1><p>Open Spotify and play any song for a second. Then come back here, and the game carries on by itself.</p>
   <div class="nap" aria-hidden="true"></div><p role="status" style="text-align:center;min-height:1.5em"><b>${checking?'Checking…':stillAsleep?'Still asleep. Make sure a song has started playing in Spotify.':''}</b></p>
@@ -459,31 +479,31 @@ setup(){app.style.removeProperty('--me');
   <p class="small">${old?'Leave this empty to keep the same playlist.':'In Spotify, open the playlist, tap Share, then Copy link. The playlist has to be public.'}</p>
   <button class="main" data-act="add" id="addbtn">${old?'Save player':'Add player'}</button>${old?`<div class="row" style="justify-content:space-between"><button class="link" data-act="cancel">Cancel</button><button class="link" data-act="remove" data-id="${old.id}">Remove ${esc(old.name)}</button></div>`:''}`}</div>
   <div class="box"><h2 id="tl">Cards needed to win</h2><div class="seg" role="group" aria-labelledby="tl" style="margin-top:12px">${[5,7,10].map(n=>`<button data-act="target" data-id="${n}" aria-pressed="${S.target===n}">${n}</button>`).join('')}</div>${stop?.why?`<p class="small">${esc(stop.why)}</p>`:''}</div>
-  <details class="box how" id="opts"><summary>Game settings</summary>${OPTS.map(([k,t,d])=>`<button class="opt" role="switch" aria-checked="${!!S.opt[k]}" data-act="opt" data-id="${k}"><span class="grow"><b>${t}</b><span class="small">${d(on('steal'))}</span></span><i aria-hidden="true"></i></button>`).join('')}${S.players.length<3&&(S.opt.steal||S.opt.whose)?'<p class="small">Steal and guessing whose song it is need at least 3 players. With two, every song is the other one’s.</p>':''}</details>
+  ${settings()}
   ${howto()}<p class="small" style="text-align:center;margin:26px 0 0">Spotify is connected. <button class="link small" data-act="signout">Disconnect</button></p>`+version()
   +goBar(stop?`<div class="next">${stop.say}</div>`:`<button class="main" data-act="begin" ${starting?'disabled':''}>${starting?'Getting ready…':'Start game'}</button>`)},
 dj(){if(!local(me()))return watch();const off=!signedIn();
-  return score()+`<h2>${who(me())} it’s your turn</h2>${off?'<p>Spotify got disconnected. Connect it again and you’ll come right back to this song.</p>':`<p>${S.players.filter(local).length>1?`Pass the phone to ${esc(me().name)}. `:''}${me().told?'':'Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!'}</p>`}
+  return score()+`<h2>${who(me())} it’s your turn</h2>${off?'<p>Spotify got disconnected. Connect it again and you’ll come right back to this song.</p>':`<p>${S.run?streak(S.loose.length):S.players.filter(local).length>1?`Pass the phone to ${esc(me().name)}. `:''}${me().told?'':'Tap the record, listen, then place the song. No peeking at Spotify or the lock screen!'}</p>`}
   ${S.msg&&!off?`<p class="err" role="alert">${esc(S.msg)}</p>`:''}${off?'':`<button class="disc" data-act="play" aria-label="Play the mystery song"><span>Play</span></button>
   <div style="text-align:center"><button class="link small" data-act="swap">Swap song</button></div>`}`+foot()+(off?connectBar():'')},
-place(){if(!local(me()))return watch();const t=me().tl.map(k=>S.deck[k]);
+place(){if(!local(me()))return watch();const t=cards(me());
   return score()+`<h2>${who(me())} it’s your turn</h2>${replay('data-act')}`
   +(S.msg?`<p class="err" role="alert">${esc(S.msg)}</p>`:'')
   +gaps(t,S.gap,'data-act')+foot()+`<div class="bar"><div>${S.gap===null?'<div class="next">Tap where the song goes</div>':`<button class="main" data-act="lock" ${locking?'disabled':''}>${locking?'Locking in…':'Lock it in'}</button>`}</div></div>`},
 extra(){const ask=asks(),p=me(),x=S.ex;if(!local(p))return score()+`<h2>${who(p)} is guessing</h2><p>They’re making their guess on their own phone.</p>${spin}<div style="text-align:center"><button class="link small" data-act="skip">Skip their turn</button></div>`+mineHere()+foot();
   return score()+`<h2>${who(p)} one more guess</h2>`+guessForm(ask,x,S.players.filter(q=>q!==p),'data-act')+guessBar(ask,x,'data-act')},
-steal(){const t=byId(S.thief),p=me(),list=x=>x.tl.map(k=>S.deck[k]),h=score(),says=`<p>${who(p)} says it goes <b>${between(list(p),S.gap)}</b>.</p>`;
+steal(){const t=byId(S.thief),p=me(),list=cards,h=score(),says=`<p>${who(p)} says it goes <b>${between(list(p),S.gap)}</b>.</p>`;
   if(t){app.style.setProperty('--me',paintOf(t));if(!local(t))return h+`<h2>${who(t)} is stealing!</h2>${says}${spin}`+mineHere()+goBar(answerBtn('Show the answer'));
     return h+`<h2>${who(t)} steal it!</h2><p>${S.players.filter(local).length>1?`Pass the phone to ${esc(t.name)}. `:''}Where does it go on your timeline?</p>${spin}`+gaps(list(t),S.tgap,'data-act')+`<div class="bar"><div>${S.tgap===null?'<div class="next">Tap where the song goes</div>':`<button class="main" data-act="lock" ${locking?'disabled':''}>${locking?'Locking in…':'Lock it in'}</button>`}</div></div>`}
   const can=canSteal(),here=can.filter(local),bad=S.barred.map(byId).filter(q=>q&&local(q));
   return h+`<h2>Anyone want to steal it?</h2>${says}${timed()?clock(S.opened):''}${bad.length?`<p class="err" role="alert">${esc(bad.at(-1).name)} can’t steal a song from their own playlist.</p>`:''}
   ${here.length?`<p>Think that’s wrong? Tap your name and put it on your own timeline.</p><div class="names">${here.map(q=>`<button data-act="steal" data-id="${q.id}" style="--c:${paintOf(q)}">${esc(q.name)}<small>${left(S.steals[q.id])}</small></button>`).join('')}</div>`:''}${can.length>here.length?'<p>The others decide on their own phones.</p>':''}`+`<div class="bar"><div>${answerBtn(here.length&&here.length===can.length?'Nobody, show the answer':'Show the answer')}</div></div>`},
-reveal(){const j=judge(),{ok,thief,stolen}=j,own=stolen?thief:me(),t=own.tl.map(k=>S.deck[k]),s=S.deck[S.cur];
-  const line=ok||stolen?`${esc(own.name)} ${ok?'keeps':'gets'} the card: ${t.length+1} of ${S.target}.`:missLine(j,t,s);
-  const h=score()+verdict(ok||stolen,stolen?`${esc(thief.name)} stole it!`:ok?'Correct!':'Not quite',s,`${line} From ${esc(owners(s))}’s playlist.`,S.n,t,stolen?S.tgap:j.placed?S.gap:spot(t,s))+appeals(j.appeal,'data-act')+noteList(notes(j));
+reveal(){const j=judge(),{ok,thief,stolen,perfect}=j,own=stolen?thief:me(),t=cards(own),s=S.deck[S.cur],n=S.loose.length;
+  const line=ok?okLine(t.length+1,S.target,n,perfect):stolen?`${esc(own.name)} gets the card: ${t.length+1} of ${S.target}.${lost(n)}`:missLine(j,t,s);
+  const h=score()+verdict(ok||stolen,stolen?`${esc(thief.name)} stole it!`:perfect?'Perfect!':ok?'Correct!':'Not quite',s,`${line} From ${esc(owners(s))}’s playlist.`,S.n,t,stolen?S.tgap:j.placed?S.gap:spot(t,s))+appeals(j.appeal,'data-act')+noteList(notes(j));
   return h+wrongYear(s.y,'data-act')
-  +`<div class="bar"><div><button class="main" data-act="next">${(ok||stolen)&&t.length+1>=S.target?'See who won':'Next turn'}</button></div></div>`},
-win(){return winners(S.players.map(p=>({...p,tl:p.tl.map(k=>S.deck[k])})),S.target)+`
+  +(ok?okBar(t.length+1,S.target,n,perfect,'data-act'):`<div class="bar"><div><button class="main" data-act="next">${stolen&&t.length+1>=S.target?'See who won':'Next turn'}</button></div></div>`)},
+win(){return winners(S.players.map(p=>({...p,tl:cards(p)})),S.target)+`
   <div class="bar"><div class="row"><button class="grow" data-act="quit">Change players</button><button class="main grow" style="width:auto" data-act="begin">Play again</button></div></div>`}};
 let starting=false,locking=false;
 function draw(top){const play=S.screen==='dj'||S.screen==='place';if(play&&S.cur)dateSong(S.cur);
@@ -543,15 +563,22 @@ pass(id){if(!S.thief&&!S.passed.includes(id))S.passed.push(id);if(!S.thief&&!can
 async finish(){const k=S.cur,at=S.screen;if(locking)return;clearTimeout(stealTimer);
   if(dating.has(k)&&!dated.has(k)){locking=true;draw();await Promise.race([dating.get(k),wait(2000)]);locking=false;if(S.cur!==k||S.screen!==at&&!(at==='place'&&S.screen==='dj')||S.gap===null)return draw()}
   S.msg='';S.wake='';S.screen='reveal';draw(true)},
-opt(k){S.opt[k]=!S.opt[k];draw()},
+opt(k){const o=S.opt;o[k]=!o[k];if(!o.exact&&!o.song&&!o.whose)o[k]=true;draw()}, /* hard mode always needs something ticked */
+rules(k){S.opt.rules=k;if(k==='house')S.opt.steal=true;draw()}, /* a perfect answer earns a steal, so House rules come with Steal on; it can still be switched off */
+
 fix(){closeKeyboard();fixYear(+document.getElementById('year').value)},
-skip(){const was={turn:S.turn,cur:S.cur,used:[...S.used],gap:S.gap},p=me();advance();S.msg='';S.wake='';
+skip(){const was={turn:S.turn,cur:S.cur,used:[...S.used],gap:S.gap,loose:[...S.loose],run:S.run},p=me();advance();S.msg='';S.wake='';
   undoable(p.name+'’s turn skipped',()=>Object.assign(S,was,{screen:'dj',n:S.n+1}));draw(true)},
 async invite(){S.rmsg='';S.opening=true;draw();
   for(const k in RELAYS){const code=k+rand(16);try{await openRoom(code);for(let i=0;i<45&&!up;i++)await wait(200);if(up){S.room=code;break}net.end();net=null}catch{net?.end();net=null}}
   S.opening=false;if(S.room)stayAwake();else S.rmsg='Couldn’t connect to the other phones. Check your internet and try again.';draw()},
 async copylink(_,b){try{await navigator.clipboard.writeText(invite());b.textContent='Copied'}catch{b.textContent='Couldn’t copy. Use the code'}},
-next(){const p=me(),j=judge();if(j.ok)p.tl.splice(S.gap,0,S.cur);else if(j.stolen)j.thief.tl.splice(S.tgap,0,S.cur);S.steals[p.id]=(S.steals[p.id]||0)+j.earned;if(S.players.some(q=>q.tl.length>=S.target))S.screen='win';else advance();draw(true)},
+/* the turn is over: next after a miss, bank after a right answer, more to risk the unbanked cards on another song */
+next(){const p=me(),j=judge();if(j.ok)return A.bank();if(j.stolen)j.thief.tl.splice(S.tgap,0,S.cur);p.tl=p.tl.filter(k=>!S.loose.includes(k));S.loose=[];return A.onward()},
+keep(){const p=me(),j=judge();if(!j.ok)return false;p.tl.splice(S.gap,0,S.cur);if(!j.perfect)S.loose.push(S.cur);S.steals[p.id]=(S.steals[p.id]||0)+j.earned;return true},
+bank(){if(!A.keep())return A.next();return A.onward()},
+more(){if(!A.keep())return A.next();const p=me(),k=p.tl.length<S.target&&deal(p);if(!k)return A.onward();clearTurn();S.run++;S.cur=k;S.screen='dj';draw(true)},
+onward(){if(S.players.some(q=>q.tl.length>=S.target)){S.loose=[];S.screen='win'}else advance();draw(true)},
 askquit(){S.asked='quit';draw()},noquit(){S.asked=null;draw()},
 quit(){undo=null;clearTimeout(stealTimer);S.wake='';S.screen='setup';S.asked=null;draw(true)}};
 app.addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(g)return g.disabled?0:GA[g.dataset.g](g.dataset.id);
@@ -561,7 +588,9 @@ app.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='g
 app.addEventListener('input',e=>{if(e.target.id==='exact')return setYear(+e.target.value);
   const x=G?G.ex:S.ex,k={gt:'t',ga:'a'}[e.target.id];if(k){if(x)x[k]=e.target.value;if(!G)save();return}const g={gname:'name',gurl:'url'}[e.target.id];if(g){G[g]=e.target.value;return gsave()}
   if(e.target.id in S.draft){S.draft[e.target.id]=e.target.value;save()}});
-(async()=>{let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s&&V[s.screen]){S={...fresh(),...s};S.draft={...fresh().draft,...s.draft};S.opt={...fresh().opt,...s.opt};S.busy={};S.opening=false;if(S.room)S.mode='many';S.players.forEach(p=>p.c=p.c||freeColor(S.players));
+(async()=>{let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s&&V[s.screen]){S={...fresh(),...s};S.draft={...fresh().draft,...s.draft};S.opt={...fresh().opt,...s.opt};
+  if(s.opt&&!s.opt.rules){const o=S.opt;if(o.exact||o.whose||o.song)o.rules='hard';else o.exact=true} /* before version 25 the guesses were switches of their own */
+  S.busy={};S.opening=false;if(S.room)S.mode='many';S.players.forEach(p=>p.c=p.c||freeColor(S.players));
   /* before version 16 songs could come without a Spotify ID; those can't be played any more */
   if(S.players.some(p=>p.songs.some(x=>!x.u))){S.players.forEach(p=>p.songs=p.songs.filter(x=>x.u));S.players=S.players.filter(p=>p.songs.length);S.screen='setup'}}
 if('web' in T||'cid' in T){delete T.web;delete T.cid;keep()}

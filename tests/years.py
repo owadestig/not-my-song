@@ -32,10 +32,10 @@ with P() as p:
   for q in s['players']:assert s['deck'][q['tl'][0]]['y']==true(q['tl'][0]) # the first cards are right from the start
   g.wait_for_timeout(300);assert S()['deck'][S()['cur']]['y']==true(S()['cur']);g.tap('[data-act=play]');g.locator('[data-act=gap]').first.tap();g.tap('[data-act=lock]');assert g.inner_text('.verdict .big .yr')==str(true(S()['cur']))
   # a slow answer: locking waits for it, but not for long
-  mode[0]='hold';g.tap('[data-act=next]');k=S()['cur'];g.tap('[data-act=play]');g.locator('[data-act=gap]').first.tap();g.wait_for_timeout(200);g.tap('[data-act=lock]');assert 'Locking in' in g.inner_text('.bar');assert g.locator('.verdict').count()==0
+  mode[0]='hold';g.tap(':is([data-act=next],[data-act=bank])');k=S()['cur'];g.tap('[data-act=play]');g.locator('[data-act=gap]').first.tap();g.wait_for_timeout(200);g.tap('[data-act=lock]');assert 'Locking in' in g.inner_text('.bar');assert g.locator('.verdict').count()==0
   mode[0]='now';answer(held.pop());g.wait_for_selector('.verdict');assert g.inner_text('.verdict .big .yr')==str(true(k));print('slow answer ok')
   # no answer in time: the known year is used, and a late answer never changes the result on screen
-  mode[0]='hold';g.tap('[data-act=next]');k=S()['cur'];g.tap('[data-act=play]');g.locator('[data-act=gap]').first.tap();g.wait_for_timeout(200);t=time.time();g.tap('[data-act=lock]');g.wait_for_selector('.verdict');assert 1.5<time.time()-t<4;was=g.inner_text('.verdict');assert '2011' in was
+  mode[0]='hold';g.tap(':is([data-act=next],[data-act=bank])');k=S()['cur'];g.tap('[data-act=play]');g.locator('[data-act=gap]').first.tap();g.wait_for_timeout(200);t=time.time();g.tap('[data-act=lock]');g.wait_for_selector('.verdict');assert 1.5<time.time()-t<4;was=g.inner_text('.verdict');assert '2011' in was
   mode[0]='now';answer(held.pop());g.wait_for_timeout(500);assert g.inner_text('.verdict')==was and S()['dated'][k]==true(k) # but it is remembered for next time
   # a year fixed by hand always wins
   g.tap('summary');g.fill('#year','1999');g.tap('[data-act=fix]');assert S()['dated'][k]==1999 and S()['fixed'][k]

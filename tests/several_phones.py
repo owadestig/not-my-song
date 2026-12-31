@@ -77,11 +77,11 @@ try:
     g.tap(f'[{a}=lock]')
     if n==7:g.wait_for_timeout(1000);g.context.set_offline(False)
     exp=(i==0 or ys[i-1]<=cur['y']) and (i==len(ys) or cur['y']<=ys[i])
-    g.wait_for_selector(f'[{a}=next]');assert g.inner_text('h2')==('Correct!' if exp else 'Not quite')
+    g.wait_for_selector(f':is([{a}=next],[{a}=bank])');assert g.inner_text('h2')==('Correct!' if exp else 'Not quite')
     if exp and 'ok' not in done:done.add('ok');g.wait_for_timeout(900);g.screenshot(path='/tmp/m5.png')
     if not exp and 'no' not in done:done.add('no');g.wait_for_timeout(900);g.screenshot(path='/tmp/m6.png')
     if g.evaluate('scrollY')!=0:raise Exception('scrolled')
-    q=S()['n'];g.tap(f'[{a}=next]')
+    q=S()['n'];g.tap(f':is([{a}=next],[{a}=bank])')
     for _ in range(80):
       if S()['n']!=q or S()['screen']=='win':break
       time.sleep(.1);h.evaluate('1')
@@ -92,7 +92,7 @@ try:
   for z in G.values():z.wait_for_selector('text=winning timeline')
   h.tap('[data-act=begin]');G['Ben'].wait_for_selector('.score');print('round 2 ok');h.tap('[data-act=askquit]');h.tap('[data-act=quit]')
   # steal and the two guesses, across phones
-  h.tap('#opts summary');h.tap('[data-id=exact]');h.tap('[data-id=whose]');h.tap('[data-id=song]');h.tap('[data-id=steal]');h.tap('[data-act=begin]');h.wait_for_selector('.score');seen=set()
+  h.tap('#opts summary');h.tap('[data-id=hard]');h.tap('[data-id=whose]');h.tap('[data-id=song]');h.tap('[data-id=steal]');h.tap('[data-act=begin]');h.wait_for_selector('.score');seen=set()
   for _ in range(60):
     if S()['screen']=='win' or seen>={'extra','stolen','timeout','barred','passed'}:break
     s=S();n=s['n'];me=s['players'][s['turn']];cur=s['deck'][s['cur']];remote=bool(me.get('cid'));g=G[me['name']] if remote else h;a='data-g' if remote else 'data-act'
@@ -119,11 +119,30 @@ try:
           if q['id'] in {x['id'] for x in S()['players'] if S()['steals'][x['id']]>0} and q['id'] not in S()['passed']:z.wait_for_selector('[data-g=pass]');z.tap('[data-g=pass]')
         if all(x.get('cid') for x in others):h.wait_for_selector('.verdict',timeout=5000);seen.add('passed')
     if S()['screen']=='steal':h.tap('[data-act=finish]')
-    h.wait_for_selector('[data-act=next]');h.tap('[data-act=next]');h.wait_for_function('n=>{const s=JSON.parse(localStorage["not-my-song-1"]);return s.n!==n||s.screen==="win"}',arg=n);[z.wait_for_timeout(200) for z in G.values()]
+    h.wait_for_selector(':is([data-act=next],[data-act=bank])');h.tap(':is([data-act=next],[data-act=bank])');h.wait_for_function('n=>{const s=JSON.parse(localStorage["not-my-song-1"]);return s.n!==n||s.screen==="win"}',arg=n);[z.wait_for_timeout(200) for z in G.values()]
     if 'stolen' in seen and 'won' in dir() and won:assert next(len(q['tl']) for q in S()['players'] if q['name']==won[0])==won[1];won=None
   print('steal across phones',sorted(seen));assert seen>={'extra','stolen','timeout','barred'}
   if S()['screen']!='win':h.tap('[data-act=askquit]')
   h.tap('[data-act=quit]')
+  # house rules and a streak, played from a friend's phone
+  if not h.locator('[data-id=house]').is_visible():h.tap('#opts summary')
+  h.tap('[data-id=house]');h.tap('[data-act=begin]');h.wait_for_selector('.score')
+  for _ in range(12):
+    s=S();me=s['players'][s['turn']];cur=s['deck'][s['cur']]
+    if me.get('cid'):break
+    h.tap('[data-act=skip]') if h.locator('[data-act=skip]').count() else (h.tap('[data-act=play]'),h.locator('[data-act=gap]').first.tap(),h.tap('[data-act=lock]'),h.tap('[data-act=answer]'),h.locator('[data-act=finish]').tap() if S()['screen']=='steal' else None,h.wait_for_selector('.verdict'),h.tap(':is([data-act=next],[data-act=bank])'))
+  g=G[me['name']];start=len(me['tl']);ident=me['id']
+  def turn(title,artist,wrong=False):
+    s=S();me=next(q for q in s['players'] if q['id']==ident);cur=s['deck'][s['cur']];ys=[s['deck'][k]['y'] for k in me['tl']];i=sum(y<=cur['y'] for y in ys)
+    if wrong:i=next(j for j in range(len(ys)+1) if not((j==0 or ys[j-1]<=cur['y']) and (j==len(ys) or cur['y']<=ys[j])))
+    g.tap('[data-g=play]');g.tap(f'[data-g=gap][data-id="{i}"]');g.tap('[data-g=lock]');g.wait_for_selector('#gt');g.fill('#gt',cur['t'] if title else 'no idea');g.fill('#ga',cur['a'] if artist else 'nobody');g.locator('#ga').press('Enter');g.wait_for_timeout(350);g.tap('[data-g=answer]');h.wait_for_function("JSON.parse(localStorage['not-my-song-1']).screen!='extra'")
+    if S()['screen']=='steal':h.tap('[data-act=finish]')
+    g.wait_for_selector('.verdict');g.wait_for_timeout(200)
+  size=lambda:next(len(q['tl']) for q in S()['players'] if q['id']==ident)
+  turn(True,False);assert 'Correct!' in g.inner_text('h2') and '1 card unbanked' in g.inner_text('.verdict');g.tap('[data-g=more]');g.wait_for_selector('text=1 card at risk');assert g.locator('.c.loose').count()==1 and f'{start}+1' in g.inner_text('.score') and f'{start}+1' in h.inner_text('.score')
+  turn(False,True);assert '2 cards unbanked' in g.inner_text('.verdict');g.wait_for_timeout(700);g.screenshot(path='/tmp/k1.png');g.tap('[data-g=more]');g.wait_for_selector('text=2 cards at risk');g.screenshot(path='/tmp/k2.png');assert size()==start+2
+  turn(False,False);assert 'All 2 unbanked cards are lost' in g.inner_text('.verdict');g.tap('[data-g=next]');h.wait_for_function("n=>JSON.parse(localStorage['not-my-song-1']).loose.length==0");assert size()==start;print('streak from a friend\'s phone ok')
+  h.tap('[data-act=askquit]');h.tap('[data-act=quit]')
   late.wait_for_selector('#gname')
   for i in range(3):
     h.fill('#name',f'P{i}');h.fill('#url',L+'def'[i]*22);h.tap('[data-act=add]');h.wait_for_function(f"document.querySelectorAll('[data-act=edit]').length=={4+i}")

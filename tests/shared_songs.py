@@ -31,7 +31,7 @@ with P() as p:
       y=s['deck'][s['cur']]['y'];ys=[s['deck'][k]['y'] for k in me['tl']];i=0 if ys[0]<y else len(ys) # wrong on purpose, to use up every song
       g.click(f'[data-act=gap][data-id="{i}"]');c('lock');g.inner_text('.verdict')
       if len(s['deck'][s['cur']]['o'])==len(ids):assert 'From everyone' in g.inner_text('.verdict')
-      c('next')
+      g.click(':is([data-act=next],[data-act=bank])')
     keys=[k for _,k in dealt];assert len(keys)==len(set(keys)),'a song came up twice'
     for who,k in dealt:
       o=[name[x] for x in s['deck'][k]['o']];assert who not in o or len(o)==len(ids),(who,k,o)
